@@ -22,7 +22,7 @@ The database uses a page-based file manager to persist data on disk and a B+ tre
 
 ### B+ Tree Index
 - Uses a disk-backed B+ tree for indexing
-- Supports `get`, `put`, and `delete` operations
+- Supports `get`, `put`, and `delete` (in progress) operations
 - Tree traversal locates the correct disk block for each operation
 - Leaf nodes store key-value pairs; internal nodes store keys and child pointers
 - Operations run in `O(log n)` time
