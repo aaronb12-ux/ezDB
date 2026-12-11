@@ -47,11 +47,9 @@ func (tree *BTree) findLeafBlock(key int) (int, error) {
 			return blockNum, nil
 		}
 
-		i := sort.SearchInts(node.Keys[:node.NumKeys], key)
-
-		if i > node.NumKeys { //make sure we don't go out of bounds
-			i = node.NumKeys
-		}
+		i := sort.Search(len(node.Keys[:node.NumKeys]), func(i int) bool {
+    					return key < node.Keys[i]
+		})
 
 		blockNum = node.ChildBlocks[i]
 	}
