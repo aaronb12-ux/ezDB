@@ -190,7 +190,7 @@ func (tree *BTree) deserializeNode(page *filemanager.Page) (*Node, error) {
 		//allocate space for child blocks
 		node.ChildBlocks = make([]int, tree.Order + 1)
 
-		for i := 0; i <= node.NumKeys; i++ {
+		for i := 0; i <= node.NumKeys + 1; i++ {
 			
 			//reading child block bytes
 			childBlockBytes := make([]byte, INT_SIZE)
