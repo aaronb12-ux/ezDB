@@ -1,40 +1,30 @@
 package main
 
 import (
-	"log"
+	"fmt"
 	
 )
 
 func main() {
 
-	db, err := Open("hi.db", 4096, 4)
+
+	db, err := Open("ez.db", 4096, 4)
 
 	if err != nil {
-		log.Fatalf("error creating db")
+		fmt.Println("Error creating the DB")
 	}
 
-	e1 := db.Put(1, []byte("coolness"))
+	e1 := db.Put(1, []byte("Cosmoooo!"))
 
 	if e1 != nil {
-		log.Fatal("error", e1)
+		fmt.Println("Error inserting...")
 	}
 
-	e2 := db.Put(2, []byte("cosmo"))
+	g1, found := db.Get(1)
 
-	if e2 != nil {
-		log.Fatal("error", e2)
+	if found {
+		fmt.Println("we got", string(g1))
 	}
-
-	e3 := db.Put(3, []byte("lol"))
-
-	if e3 != nil {
-		log.Fatal("error", e3)
-	}
-
-	ans = db.Get(3)
-
-	db.ShowAll()
-
 }
 
 

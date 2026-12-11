@@ -23,8 +23,6 @@ func MakePage(size int) *Page {
 //write bytes to the page
 func (p *Page) Write(offset int, data []byte) (int, error) {
 
-
-	
 	if offset + len(data) > p.Size() {
 		return 0, errors.New("page length exceeded")
 	} 

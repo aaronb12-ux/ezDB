@@ -98,12 +98,12 @@ func (tree *BTree) serializeNode(node *Node, page *filemanager.Page) error {
 
 			offset += lengthOfValue
 
-			//[ [length][actual value][length][actual value][length][actual value] ]
+			//[[length][actual value][length][actual value][length][actual value]]
 
 		} 
 	} else {
 
-		for i := 0; i < node.NumKeys; i++ {
+		for i := 0; i < node.NumKeys + 1; i++ {
 
 			childBlockBytes := make([]byte, INT_SIZE)
 

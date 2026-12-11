@@ -43,9 +43,6 @@ func (db *Database) Put(key int, value []byte) error {
 	return nil
 }
 
-func (db *Database) ShowAll() {
-	db.tree.PrintTree()
-}
 
 func (db *Database) Get(key int) ([]byte, bool) {
 

@@ -21,7 +21,6 @@ type ReadWriteLogEntry struct {
 	BlockId int
 	BytesAmount int
 	Bytes string
-
 }
 
 func NewFileMgr(blocksize int, filename string) *Filemgr {
@@ -60,7 +59,6 @@ func (fm *Filemgr) Read(blk *BlockID, p *Page) error {
 		BytesAmount: bytesRead,
 		Bytes: string(p.bytes),
 	}
-
 
 	fm.readLog = append(fm.readLog, newReadEntry)
 	
