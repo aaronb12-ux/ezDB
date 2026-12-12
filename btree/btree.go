@@ -24,27 +24,25 @@ func MakeTree(order int, fileMgr *filemanager.Filemgr) *BTree {
 	}
 }
 
-//allocateBlock returns the next available block number
 func (tree *BTree) allocateBlock() int {
-	blockNum := tree.NextBlock //accessing the next available block
-	tree.NextBlock++ //updating new 'nextblock' for next allocation...
-	return blockNum //returning the current 'nextblock'
+	blockNum := tree.NextBlock 
+	tree.NextBlock++ 
+	return blockNum 
 }
 
-//serializeNode converts a Node to bytes and writes to a page
+
 func (tree *BTree) serializeNode(node *Node, page *filemanager.Page) error {
-	//the function acceps a node and page
-	offset := 0 //current position -> currently at position 0 on the page
+
+	offset := 0 
 	
-	//Write IsLeaf (1 byte)
 	isLeafByte := byte(0)
-	if node.IsLeaf { //if node is a leaf... at byte 0 on the page, we write a 1 and otherwise a 0
+	if node.IsLeaf { 
 		isLeafByte = byte(1)
 	}
 
-	page.Write(offset, []byte{isLeafByte}) //writing to offset 0 -> [ [0 or 1], [], [] , [], []...]
+	page.Write(offset, []byte{isLeafByte}) 
 
-	offset += 1 //[ [0 or 1], [NOW HERE], [], [], []]
+	offset += 1 
 
 
 	//node's keys
@@ -119,12 +117,10 @@ func (tree *BTree) serializeNode(node *Node, page *filemanager.Page) error {
 }
 
 func (tree *BTree) deserializeNode(page *filemanager.Page) (*Node, error) {
-	//take data from page and load it into a node
 
-	node := &Node{} //create new node
+	node := &Node{}
 	offset := 0
 
-	//reading the leaf byte from the page
 	isLeafBytes := make([]byte, 1)
 	page.Read(offset, isLeafBytes)
 
@@ -135,30 +131,23 @@ func (tree *BTree) deserializeNode(page *filemanager.Page) (*Node, error) {
 	}
 	offset += 1
 
-	//Read NumKeys
 	numberOfKeysAsBytes := make([]byte, INT_SIZE)
 	page.Read(offset, numberOfKeysAsBytes)
 	node.NumKeys = int(binary.BigEndian.Uint32(numberOfKeysAsBytes))
 	offset += INT_SIZE
 
-	//Read NextBlock
 	nextBlock := make([]byte, INT_SIZE)
 	page.Read(offset, nextBlock)
 	node.NextBlock = int(binary.BigEndian.Uint32(nextBlock))
 	offset += INT_SIZE
 
-	//Read ParentBlock
 	parentBlock := make([]byte, INT_SIZE)
 	page.Read(offset, parentBlock)
 	node.ParentBlock = int(binary.BigEndian.Uint32(parentBlock))
 	offset += INT_SIZE
 
-
-	//allocate full order size for keys
-
 	node.Keys = make([]int, tree.Order)
 
-	//read the keys
 	for i := 0; i < node.NumKeys; i ++ {
 		keyBytes := make([]byte, INT_SIZE)
 		page.Read(offset, keyBytes)
@@ -169,30 +158,25 @@ func (tree *BTree) deserializeNode(page *filemanager.Page) (*Node, error) {
 
 	if node.IsLeaf {
 
-		//allocate full order size
 		node.Values = make([][]byte, tree.Order)
 
 		for i := 0; i < node.NumKeys; i++ {
 
-			//read value length of the value
 			lengthOfValue := make([]byte, INT_SIZE)
 			page.Read(offset, lengthOfValue)
 			valLength := binary.BigEndian.Uint32(lengthOfValue)
 			offset += INT_SIZE
 
-			//reading the value itself
 			node.Values[i] = make([]byte, valLength)
 			page.Read(offset, node.Values[i])
 			offset += INT_SIZE
 		}
 	} else {
 
-		//allocate space for child blocks
 		node.ChildBlocks = make([]int, tree.Order + 1)
 
 		for i := 0; i <= node.NumKeys + 1; i++ {
-			
-			//reading child block bytes
+		
 			childBlockBytes := make([]byte, INT_SIZE)
 			page.Read(offset, childBlockBytes) 
 			node.ChildBlocks[i] = int(binary.BigEndian.Uint32(childBlockBytes))
@@ -200,48 +184,38 @@ func (tree *BTree) deserializeNode(page *filemanager.Page) (*Node, error) {
 		}
 	}
 
-
 	return node, nil
 
 }
 
-//function writes a node to disk at the specified block number
 func (tree *BTree) writeNode(blockNum int, node *Node) error {
 
-	//creating a page for memory buffer
 	page := filemanager.MakePage(tree.FileMgr.BlockSize())
 
-	//serialize the node (write to the page)
 	err := tree.serializeNode(node, page)
 
 	if err != nil {
 		return err
 	}
 
-	//creating the id for the block
 	blk := filemanager.MakeBlock(tree.FileMgr.Filename(), blockNum)
 
-	//write the block to the disk
-	return tree.FileMgr.Write(blk, page) //where in the file manager to write the page (at the block id)
+	return tree.FileMgr.Write(blk, page) 
 }
 
-//want to read data from a block into a page
+
 func (tree *BTree) readNode(blocknum int) (*Node, error) {
 
-	//create a page
 	page := filemanager.MakePage(tree.FileMgr.BlockSize())
 
-	//want to read the contents from the disk to the page then deserialize the page
 	blk := filemanager.MakeBlock(tree.FileMgr.Filename(), blocknum)
 
-	//read the contents at the block number on disk to the page
 	err := tree.FileMgr.Read(blk, page)
 
 	if err != nil {
 		return nil, err
 	}
 
-	//take the data on the page and convert it into a node we can use in the program
 	return tree.deserializeNode(page)
 
 }

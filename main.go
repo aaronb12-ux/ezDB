@@ -2,29 +2,56 @@ package main
 
 import (
 	"fmt"
+	//"log/slog"
 	
 )
 
 func main() {
 
 
-	db, err := Open("ez.db", 4096, 4)
+	db, err := Open("EZ.db", 4096, 4)
 
 	if err != nil {
-		fmt.Println("Error creating the DB")
+		fmt.Println("Error creating database file")
 	}
 
-	e1 := db.Put(1, []byte("Cosmoooo!"))
+	err0 := db.Put(0, []byte("entry 1"))
 
-	if e1 != nil {
-		fmt.Println("Error inserting...")
+	if err0 != nil {
+		fmt.Println("error adding entry 0")
 	}
 
-	g1, found := db.Get(1)
+	value0, found0 := db.Get(0)
 
-	if found {
-		fmt.Println("we got", string(g1))
+	if !found0 {
+		fmt.Print("error getting value 0")
+	} else {
+		fmt.Println("we got", string(value0))
 	}
+
+
+
+	err1 := db.Put(1, []byte("entry 2"))
+
+	if err1 != nil {
+		fmt.Println("error adding entry 1")
+	} else {
+		fmt.Println("added entry 1")
+	}
+
+	value1, found1 := db.Get(1)
+
+	if found1 {
+		fmt.Println("we got", string(value1))
+	}
+
+
+
+
+
+	
+
+
 }
 
 

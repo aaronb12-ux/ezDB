@@ -4,27 +4,23 @@ import (
 	"sort"
 )
 
-//searching for a key in the tree (read from disk)
 func (tree *BTree) Get(key int) ([]byte, bool, error) {
 	
-	//tree is empty case
 	if tree.RootBlockNum == -1 {
 		return nil, false, nil
 	}
 
-	//find the leaf node block that should contain the key
 	leafBlockNumber, err := tree.findLeafBlock(key)
 
 	if err != nil {
 		return nil, false, err
 	}
  
-	//read that block from the disk and load it into a leaf node
 	leaf, err := tree.readNode(leafBlockNumber)
 
-	i := sort.SearchInts(leaf.Keys[:leaf.NumKeys], key) //binary search the leafs keys. returns index of where 'key' exists in leaf.Keys
+	i := sort.SearchInts(leaf.Keys[:leaf.NumKeys], key) 
 
-	if i < leaf.NumKeys && leaf.Keys[i] == key { //if found, return the value at that key
+	if i < leaf.NumKeys && leaf.Keys[i] == key { 
 		return leaf.Values[i], true, nil
 	}
 
@@ -62,7 +58,6 @@ func (tree *BTree) Insert(key int, value []byte) error {
 		blockNum := tree.allocateBlock() 
 
 		leaf := &Node{ //create first root node
-
 			IsLeaf: true,
 			NumKeys: 1,
 			Keys: make([]int, tree.Order),
@@ -75,11 +70,11 @@ func (tree *BTree) Insert(key int, value []byte) error {
 		leaf.Values[0] = value
 
 		err := tree.writeNode(blockNum, leaf) //write node to disk at block 'blockNum'
-
+        
 		if err != nil {
 			return err
 		}
-
+    
 		tree.RootBlockNum = blockNum
 		tree.Size = 1
 		tree.Height = 1
@@ -130,7 +125,6 @@ func (tree *BTree) insertIntoLeaf(leaf *Node, key int, value []byte) bool {
 		return true
 	}
 
-
 	for j := leaf.NumKeys; j >= i; j-- { //shift over all values to the right of the insertion index
 		leaf.Keys[j] = leaf.Keys[j - 1]
 		leaf.Values[j] = leaf.Values[j - 1]
@@ -149,9 +143,9 @@ func (tree *BTree) splitLeaf(leafBlockNum int, leaf *Node) error {
 
 	mid := leaf.NumKeys / 2 //find middle index for split
 
-	rightBlockNum := tree.allocateBlock() //allocate new block for the new right block for the spli
+	newBlockNum := tree.allocateBlock() //allocate new block for the new right block for the split
 
-	rightLeaf := &Node{ //create new node which will be set as the new block
+	newLeaf := &Node{ //create new node which will be set as the new block
 		IsLeaf: true,
 		NumKeys: leaf.NumKeys - mid, //number of keys we are moving to the new node
 		Keys: make([]int, tree.Order),
@@ -160,10 +154,10 @@ func (tree *BTree) splitLeaf(leafBlockNum int, leaf *Node) error {
 		ParentBlock: leaf.ParentBlock,
 	}
 
-	copy(rightLeaf.Keys, leaf.Keys[mid:leaf.NumKeys]) //copying over the corresponding keys to the new node
-	copy(rightLeaf.Values, leaf.Values[mid:leaf.NumKeys]) //copying over the corresponding values to the new node
+	copy(newLeaf.Keys, leaf.Keys[mid:leaf.NumKeys]) //copying over the corresponding keys to the new node
+	copy(newLeaf.Values, leaf.Values[mid:leaf.NumKeys]) //copying over the corresponding values to the new node
 	leaf.NumKeys = mid
-	leaf.NextBlock = rightBlockNum
+	leaf.NextBlock = newBlockNum
 
 	//now write the new node to the disk
 
@@ -173,17 +167,16 @@ func (tree *BTree) splitLeaf(leafBlockNum int, leaf *Node) error {
 		return err
 	}
  
-	err = tree.writeNode(rightBlockNum, rightLeaf) //write the new split leaf to the disk at its blkck number
+	err = tree.writeNode(newBlockNum, newLeaf) //write the new split leaf to the disk at its blkck number
 
-	promoteKey := rightLeaf.Keys[0] //take the first key in the new split right node and move it to the parent
-
+	promoteKey := newLeaf.Keys[0] //take the first key in the new split right node and copy it to parent
 
 	if leaf.ParentBlock == -1 {
 		//promote key is now the root
-		return tree.createNewRoot(leafBlockNum, rightBlockNum, promoteKey)
+		return tree.createNewRoot(leafBlockNum, newBlockNum, promoteKey)
 	}
 
-	return tree.insertIntoParent(leaf.ParentBlock, promoteKey, rightBlockNum)
+	return tree.insertIntoParent(leaf.ParentBlock, promoteKey, newBlockNum)
 }
 
 func (tree *BTree) createNewRoot(leftBlockNum int, rightBlockNum int, key int) error {
@@ -226,7 +219,7 @@ func (tree *BTree) createNewRoot(leftBlockNum int, rightBlockNum int, key int) e
 	return nil
 }
 
-func (tree *BTree) insertIntoParent(parentBlockNum int, key int, rightChildBlockNum int) error {
+func (tree *BTree) insertIntoParent(parentBlockNum int, key int, newBlockNum int) error {
 	//take a key and insert it into the parent at parentBlockNum
 
 	parent, err := tree.readNode(parentBlockNum)
@@ -237,32 +230,19 @@ func (tree *BTree) insertIntoParent(parentBlockNum int, key int, rightChildBlock
 
 	i := sort.SearchInts(parent.Keys[:parent.NumKeys], key) //finding the index of where the key should be placed in the parent keys
 
-	/*
-		//parentKeys = [1, 5] and we are inserting 4
-
-		i = 1
-
-		j = 2
-
-		parentKeys = [1, 5, 5]
-
-		parentKeys = [1, 4, 5]
-
-	*/
-	
 	for j := parent.NumKeys; j > i; j-- {
 		parent.Keys[j] = parent.Keys[j-1] //shift all keys greater than our insertion key to the right
 		parent.ChildBlocks[j+1] = parent.ChildBlocks[j] //?
 	}
 
 	parent.Keys[i] = key //put in new key
-	parent.ChildBlocks[i + 1] = rightChildBlockNum
+	parent.ChildBlocks[i + 1] = newBlockNum
 	parent.NumKeys++
 
-	//update right childs parentBlock
-	rightChild, _ := tree.readNode(rightChildBlockNum)
-	rightChild.ParentBlock = parentBlockNum
-	tree.writeNode(rightChildBlockNum, rightChild)
+	//update new childs parentBlock
+	newChild, _ := tree.readNode(newBlockNum)
+	newChild.ParentBlock = parentBlockNum
+	tree.writeNode(newBlockNum, newChild)
 	
 	//write the parent back to the disk after updates are complete
 	err = tree.writeNode(parentBlockNum, parent)
@@ -306,6 +286,8 @@ func (tree *BTree) splitInternal(nodeBlockNum int, node *Node) error {
 
 	//update the number of keys for the node since we split it
 	node.NumKeys = mid
+	clear(node.Keys[mid:])
+	clear(node.ChildBlocks[mid+1:])
 
 	//flush back to the disk
 	tree.writeNode(nodeBlockNum, node)
@@ -319,7 +301,7 @@ func (tree *BTree) splitInternal(nodeBlockNum int, node *Node) error {
 
 }
 
-func (tree *BTree) Delete(key int) (bool, error) {
+func (tree *BTree) Delete(key int) (bool, error) { //IN PROGRESS!!
 
 	//empty tree
 	if tree.RootBlockNum == -1 {
