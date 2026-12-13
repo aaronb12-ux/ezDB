@@ -3,8 +3,8 @@ package btree
 import (
 	"aaron/ezDB/filemanager"
 	"encoding/binary"
-	"os"
 	"fmt"
+	"os"
 )
 
 const (
@@ -20,22 +20,53 @@ func MakeTree(order int, fileMgr *filemanager.Filemgr) *BTree {
 		if order < 3 { //making sure the order is above 3
 			panic("B+ tree order must be at least 3")
 		}
+
+		//need to write it to the db
+		metadatablock := &MetaDataBlock{
+			RootBlockNum: -1,
+			Order: 0,
+			Size: 0,
+			Height: 0,
+			NextBlock: 1,
+		}
+
+		page := filemanager.MakePage(fileMgr.BlockSize())
+		err := serializeMetadataBlock(metadatablock, page)
+
+		if err != nil {
+			return nil
+		}
+
 		return &BTree{
 			FileMgr:      fileMgr,
 			RootBlockNum: -1, //-1 means no root yet
 			Order:        order,
 			Size:         0,
 			Height:       0,
-			NextBlock:    1, //block 0 is reserved 
+			NextBlock:    1, //block 0 is reserved
 		}
 	} else if err != nil {
 		return nil
-	} else {
-		fmt.Println("file exists already, dont make a new tree")
-		//read in metadata block from disk -> and create tree based on that 
-	}
+	} else { //read in existing tree
+		page := filemanager.MakePage(fileMgr.BlockSize())
+		block := filemanager.MakeBlock(fileMgr.Filename(), 0)
+		fileMgr.Read(block, page)
 
-	return nil
+		MetaDataBlock, err := deserializeMetadataBlock(page)
+
+		if err != nil {
+			return nil
+		}
+
+		return &BTree{
+			FileMgr:      fileMgr,
+			RootBlockNum: MetaDataBlock.RootBlockNum,
+			Order:        MetaDataBlock.Order,
+			Size:         MetaDataBlock.Size,
+			Height:       MetaDataBlock.Height,
+			NextBlock:    MetaDataBlock.NextBlock,
+		}
+	}
 
 }
 
@@ -197,6 +228,61 @@ func (tree *BTree) deserializeNode(page *filemanager.Page) (*Node, error) {
 
 }
 
+func serializeMetadataBlock(metadata *MetaDataBlock, page *filemanager.Page) error {
+
+	offset := 0
+	fields := []uint32{
+		uint32(metadata.RootBlockNum),
+		uint32(metadata.Order),
+		uint32(metadata.Size),
+		uint32(metadata.Height),
+		uint32(metadata.NextBlock),
+	}
+
+	for _, field := range fields {
+		buf := make([]byte, INT_SIZE)
+		binary.BigEndian.PutUint32(buf, field)
+
+		_, err := page.Write(offset, buf)
+		if err != nil {
+			return fmt.Errorf("failed to serialize metadata at off set %d: %w", offset, err)
+		}
+
+		offset += INT_SIZE
+	}
+
+	return nil
+}
+
+func deserializeMetadataBlock(page *filemanager.Page) (*MetaDataBlock, error) {
+	metadata := &MetaDataBlock{}
+
+	offset := 0
+
+	fields := []*int{
+		&metadata.RootBlockNum,
+		&metadata.Order,
+		&metadata.Size,
+		&metadata.Height,
+		&metadata.NextBlock,
+	}
+
+	for _, field := range fields {
+		buf := make([]byte, INT_SIZE)
+
+		numRead := page.Read(offset, buf)
+
+		if numRead == 0 {
+			return nil, fmt.Errorf("Read nothing for field: %d", field)
+		}
+
+		*field = int(binary.BigEndian.Uint32(buf))
+		offset += INT_SIZE
+	}
+
+	return metadata, nil
+}
+
 func (tree *BTree) writeNode(blockNum int, node *Node) error {
 
 	page := filemanager.MakePage(tree.FileMgr.BlockSize())
@@ -225,5 +311,4 @@ func (tree *BTree) readNode(blocknum int) (*Node, error) {
 	}
 
 	return tree.deserializeNode(page)
-
 }

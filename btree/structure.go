@@ -24,3 +24,11 @@ type Node struct {
 	NextBlock   int    
 	ParentBlock int 
 }
+
+type MetaDataBlock struct {
+	RootBlockNum int
+	Order int
+	Size int
+	Height int
+	NextBlock int
+}
