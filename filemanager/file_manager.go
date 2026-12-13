@@ -42,7 +42,7 @@ func (fm *Filemgr) Read(blk *BlockID, p *Page) error {
 		return fmt.Errorf("error seeking from offset: %v", err)
 	}
 
-	bytesRead, err := f.Read(p.Bytes())
+	bytesRead, err := f.ReadAt(p.Bytes(), offset)
 	//the read starts ON the offset. so if the offset is 10, the "f[10]"" is included in the read
 
 	if err != nil {
@@ -53,6 +53,7 @@ func (fm *Filemgr) Read(blk *BlockID, p *Page) error {
 		return fmt.Errorf("incomplete read: expected %d bytes, got %d", fm.blocksize, bytesRead)
 	}
 
+	/*
 	newReadEntry := ReadWriteLogEntry{ //create new read log object
 		Timestamp: time.Now(),
 		BlockId: blk.Number,
@@ -61,7 +62,8 @@ func (fm *Filemgr) Read(blk *BlockID, p *Page) error {
 	}
 
 	fm.readLog = append(fm.readLog, newReadEntry)
-	
+	*/
+
 	return nil
 }
 
@@ -69,7 +71,7 @@ func (fm *Filemgr) Read(blk *BlockID, p *Page) error {
 func (fm *Filemgr) Write(blk *BlockID, p *Page) error {
 
 
-	f := fm.OpenFile(fm.filename) //open the file
+	f := fm.openedFile //open the file
 
 	offset := int64(blk.Number * fm.blocksize) //get the offset in the file (this is where we begin our write)
 
@@ -79,7 +81,7 @@ func (fm *Filemgr) Write(blk *BlockID, p *Page) error {
 		return fmt.Errorf("error offsetting file %v", err) 
 	}
 
-	bytesWritten, err := f.Write(p.Bytes()) //writing to the file the bytes from the page
+	bytesWritten, err := f.WriteAt(p.Bytes(), offset) //writing to the file the bytes from the page
 
 	if err != nil { //if there is an error writing the bytes
 		return fmt.Errorf("error writing bytes to the file %v", err)
@@ -89,7 +91,7 @@ func (fm *Filemgr) Write(blk *BlockID, p *Page) error {
 		return fmt.Errorf("incomplete write: expected %d bytes, wrote %d", fm.blocksize, bytesWritten)
 	}
 
-
+	/*
 	newWriteEntry := ReadWriteLogEntry{ //create new writing log object
 		Timestamp: time.Now(),
 		BlockId: blk.Number,
@@ -98,7 +100,7 @@ func (fm *Filemgr) Write(blk *BlockID, p *Page) error {
 	}
 
 	fm.writeLog = append(fm.writeLog, newWriteEntry)
-
+	*/
 	return nil
 
 }

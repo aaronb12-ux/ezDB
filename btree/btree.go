@@ -1,63 +1,74 @@
 package btree
 
 import (
-	"encoding/binary"
 	"aaron/ezDB/filemanager"
+	"encoding/binary"
+	"os"
+	"fmt"
 )
 
 const (
 	INT_SIZE = 4 //size of an integer in bytes for serialization
 )
 
-//initializing the tree
+// initializing the tree
 func MakeTree(order int, fileMgr *filemanager.Filemgr) *BTree {
-	if order < 3 { //making sure the order is above 3
-		panic("B+ tree order must be at least 3")
+
+	_, err := os.Stat(fileMgr.Filename())
+
+	if os.IsNotExist(err) {
+		if order < 3 { //making sure the order is above 3
+			panic("B+ tree order must be at least 3")
+		}
+		return &BTree{
+			FileMgr:      fileMgr,
+			RootBlockNum: -1, //-1 means no root yet
+			Order:        order,
+			Size:         0,
+			Height:       0,
+			NextBlock:    1, //block 0 is reserved 
+		}
+	} else if err != nil {
+		return nil
+	} else {
+		fmt.Println("file exists already, dont make a new tree")
+		//read in metadata block from disk -> and create tree based on that 
 	}
-	return &BTree{
-		FileMgr:      fileMgr,
-		RootBlockNum: -1, //-1 means no root yet
-		Order:        order,
-		Size:         0,
-		Height:       0,
-		NextBlock:    0,
-	}
+
+	return nil
+
 }
 
 func (tree *BTree) allocateBlock() int {
-	blockNum := tree.NextBlock 
-	tree.NextBlock++ 
-	return blockNum 
+	blockNum := tree.NextBlock
+	tree.NextBlock++
+	return blockNum
 }
-
 
 func (tree *BTree) serializeNode(node *Node, page *filemanager.Page) error {
 
-	offset := 0 
-	
+	offset := 0
+
 	isLeafByte := byte(0)
-	if node.IsLeaf { 
+	if node.IsLeaf {
 		isLeafByte = byte(1)
 	}
 
-	page.Write(offset, []byte{isLeafByte}) 
+	page.Write(offset, []byte{isLeafByte})
 
-	offset += 1 
-
+	offset += 1
 
 	//node's keys
-	numberOfKeysAsBytes := make([]byte, INT_SIZE) //bytes buffer -> represents the number of keys the node has
+	numberOfKeysAsBytes := make([]byte, INT_SIZE)                         //bytes buffer -> represents the number of keys the node has
 	binary.BigEndian.PutUint32(numberOfKeysAsBytes, uint32(node.NumKeys)) //puts the number of keys into the containe (bytes array), converted to bytes
-	page.Write(offset, numberOfKeysAsBytes) //write the bytes to the page at the offset...
-	offset += INT_SIZE //update the offset...
-
+	page.Write(offset, numberOfKeysAsBytes)                               //write the bytes to the page at the offset...
+	offset += INT_SIZE                                                    //update the offset...
 
 	//node's nextblock
-	nextBlockBytes := make([]byte, INT_SIZE) //bytes buffer
+	nextBlockBytes := make([]byte, INT_SIZE)                           //bytes buffer
 	binary.BigEndian.PutUint32(nextBlockBytes, uint32(node.NextBlock)) //putting the nextblock number into the byte buffer from above
-	page.Write(offset, nextBlockBytes) //write to the page at the offset the nextBlockBytes we just allocated
+	page.Write(offset, nextBlockBytes)                                 //write to the page at the offset the nextBlockBytes we just allocated
 	offset += INT_SIZE
-
 
 	//node's parentblock
 	parentBlockBytes := make([]byte, INT_SIZE)
@@ -65,14 +76,13 @@ func (tree *BTree) serializeNode(node *Node, page *filemanager.Page) error {
 	page.Write(offset, parentBlockBytes)
 	offset += INT_SIZE
 
-
 	//Now write the keys to the page...
 
 	for i := 0; i < node.NumKeys; i++ {
 
-		keyBytes := make([]byte, INT_SIZE) //create 4 byte buffer [[], [], [], []]
+		keyBytes := make([]byte, INT_SIZE)                         //create 4 byte buffer [[], [], [], []]
 		binary.BigEndian.PutUint32(keyBytes, uint32(node.Keys[i])) //write key number to the above buffer
-		page.Write(offset, keyBytes) //write the allocated bytes to the page
+		page.Write(offset, keyBytes)                               //write the allocated bytes to the page
 		offset += INT_SIZE
 
 	}
@@ -98,10 +108,10 @@ func (tree *BTree) serializeNode(node *Node, page *filemanager.Page) error {
 
 			//[[length][actual value][length][actual value][length][actual value]]
 
-		} 
+		}
 	} else {
 
-		for i := 0; i < node.NumKeys + 1; i++ {
+		for i := 0; i < node.NumKeys+1; i++ {
 
 			childBlockBytes := make([]byte, INT_SIZE)
 
@@ -113,7 +123,7 @@ func (tree *BTree) serializeNode(node *Node, page *filemanager.Page) error {
 		}
 	}
 
-		return nil
+	return nil
 }
 
 func (tree *BTree) deserializeNode(page *filemanager.Page) (*Node, error) {
@@ -148,13 +158,12 @@ func (tree *BTree) deserializeNode(page *filemanager.Page) (*Node, error) {
 
 	node.Keys = make([]int, tree.Order)
 
-	for i := 0; i < node.NumKeys; i ++ {
+	for i := 0; i < node.NumKeys; i++ {
 		keyBytes := make([]byte, INT_SIZE)
 		page.Read(offset, keyBytes)
 		node.Keys[i] = int(binary.BigEndian.Uint32(keyBytes))
 		offset += INT_SIZE
 	}
-
 
 	if node.IsLeaf {
 
@@ -173,12 +182,12 @@ func (tree *BTree) deserializeNode(page *filemanager.Page) (*Node, error) {
 		}
 	} else {
 
-		node.ChildBlocks = make([]int, tree.Order + 1)
+		node.ChildBlocks = make([]int, tree.Order+1)
 
-		for i := 0; i <= node.NumKeys + 1; i++ {
-		
+		for i := 0; i <= node.NumKeys+1; i++ {
+
 			childBlockBytes := make([]byte, INT_SIZE)
-			page.Read(offset, childBlockBytes) 
+			page.Read(offset, childBlockBytes)
 			node.ChildBlocks[i] = int(binary.BigEndian.Uint32(childBlockBytes))
 			offset += INT_SIZE
 		}
@@ -200,9 +209,8 @@ func (tree *BTree) writeNode(blockNum int, node *Node) error {
 
 	blk := filemanager.MakeBlock(tree.FileMgr.Filename(), blockNum)
 
-	return tree.FileMgr.Write(blk, page) 
+	return tree.FileMgr.Write(blk, page)
 }
-
 
 func (tree *BTree) readNode(blocknum int) (*Node, error) {
 
@@ -219,5 +227,3 @@ func (tree *BTree) readNode(blocknum int) (*Node, error) {
 	return tree.deserializeNode(page)
 
 }
-
-

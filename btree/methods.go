@@ -1,6 +1,7 @@
 package btree
 
 import (
+	//"fmt"
 	"sort"
 )
 
@@ -55,8 +56,9 @@ func (tree *BTree) findLeafBlock(key int) (int, error) {
 func (tree *BTree) Insert(key int, value []byte) error {
 
 	if tree.RootBlockNum == -1 { //if tree is empty...
-		blockNum := tree.allocateBlock() 
 
+		blockNum := tree.allocateBlock() 
+		
 		leaf := &Node{ //create first root node
 			IsLeaf: true,
 			NumKeys: 1,
