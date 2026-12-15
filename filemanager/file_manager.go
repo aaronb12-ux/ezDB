@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"time"
+	"io"
 )
 
 type Filemgr struct {
@@ -32,26 +33,28 @@ func NewFileMgr(blocksize int, filename string) *Filemgr {
 
 func (fm *Filemgr) Read(blk *BlockID, p *Page) error {
 
+	if fm.openedFile == nil {
+		return fmt.Errorf("database file is not open")
+	}
+
 	f := fm.openedFile
 
 	offset := int64(blk.Number * fm.blocksize)
 
-	_, err := f.Seek(offset, 0)
-
-	if err != nil {
-		return fmt.Errorf("error seeking from offset: %v", err)
-	}
-
 	bytesRead, err := f.ReadAt(p.Bytes(), offset)
-	//the read starts ON the offset. so if the offset is 10, the "f[10]"" is included in the read
 
-	if err != nil {
-		return fmt.Errorf("failed to read block %v: %v", blk, err)
+	if err != nil && err != io.EOF {
+		return fmt.Errorf("failed to read block %v: %w", blk, err)
 	}
 
-	if bytesRead != fm.blocksize && bytesRead != 0 {
-		return fmt.Errorf("incomplete read: expected %d bytes, got %d", fm.blocksize, bytesRead)
+	if bytesRead != fm.blocksize {
+		return fmt.Errorf(
+			"incomplete read: expected %d bytes, got %d",
+			fm.blocksize,
+			bytesRead,
+		)
 	}
+
 
 	/*
 	newReadEntry := ReadWriteLogEntry{ //create new read log object
@@ -117,6 +120,17 @@ func (fm *Filemgr) OpenFile(filename string) *os.File  {
 
 	return fm.openedFile
 
+}
+
+func (fm *Filemgr) CloseFile(filename string) error {
+
+	file := fm.GetOpenedFile()
+	if file == nil {
+		return os.ErrNotExist
+	}
+
+	err := file.Close()
+	return err
 }
 
 func (fm *Filemgr) GetWriteLog() []ReadWriteLogEntry {

@@ -17,21 +17,23 @@ func MakeTree(order int, fileMgr *filemanager.Filemgr) *BTree {
 	_, err := os.Stat(fileMgr.Filename())
 
 	if os.IsNotExist(err) {
-		if order < 3 { //making sure the order is above 3
+
+		fileMgr.OpenFile(fileMgr.Filename())
+		
+		if order < 3 {
 			panic("B+ tree order must be at least 3")
 		}
 
 		//need to write it to the db
 		metadatablock := &MetaDataBlock{
 			RootBlockNum: -1,
-			Order: 0,
+			Order: order,
 			Size: 0,
 			Height: 0,
 			NextBlock: 1,
 		}
 
-		page := filemanager.MakePage(fileMgr.BlockSize())
-		err := serializeMetadataBlock(metadatablock, page)
+		err := writeMetadata(0, metadatablock, fileMgr)
 
 		if err != nil {
 			return nil
@@ -48,16 +50,16 @@ func MakeTree(order int, fileMgr *filemanager.Filemgr) *BTree {
 	} else if err != nil {
 		return nil
 	} else { //read in existing tree
-		page := filemanager.MakePage(fileMgr.BlockSize())
-		block := filemanager.MakeBlock(fileMgr.Filename(), 0)
-		fileMgr.Read(block, page)
 
-		MetaDataBlock, err := deserializeMetadataBlock(page)
+		fileMgr.OpenFile(fileMgr.Filename())
+
+		MetaDataBlock, err := readMetadata(0, fileMgr)
 
 		if err != nil {
+			fmt.Println("error reading metadata")
 			return nil
 		}
-
+		fmt.Println("returning existing tree")
 		return &BTree{
 			FileMgr:      fileMgr,
 			RootBlockNum: MetaDataBlock.RootBlockNum,
@@ -283,6 +285,22 @@ func deserializeMetadataBlock(page *filemanager.Page) (*MetaDataBlock, error) {
 	return metadata, nil
 }
 
+func writeMetadata(blockNum int, metadata *MetaDataBlock, fileMgr *filemanager.Filemgr) error {
+		//make a page
+		//serialize
+		//write to disk
+		page := filemanager.MakePage(fileMgr.BlockSize())
+		err := serializeMetadataBlock(metadata, page)
+
+		if err != nil {
+			return err
+		}
+
+		blk := filemanager.MakeBlock(fileMgr.Filename(), blockNum)
+
+		return fileMgr.Write(blk, page)
+}
+
 func (tree *BTree) writeNode(blockNum int, node *Node) error {
 
 	page := filemanager.MakePage(tree.FileMgr.BlockSize())
@@ -311,4 +329,20 @@ func (tree *BTree) readNode(blocknum int) (*Node, error) {
 	}
 
 	return tree.deserializeNode(page)
+}
+
+func readMetadata(blocknum int, fileMgr *filemanager.Filemgr) (*MetaDataBlock, error) {
+	
+	page := filemanager.MakePage(fileMgr.BlockSize())
+
+	blk := filemanager.MakeBlock(fileMgr.Filename(), blocknum)
+
+	err := fileMgr.Read(blk, page)
+
+	if err != nil {
+		fmt.Println("there was an error reading from the disk...")
+		return nil, err
+	}
+
+	return deserializeMetadataBlock(page)
 }

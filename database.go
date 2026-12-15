@@ -16,7 +16,6 @@ func Open(filename string, blockSize int, order int) (*Database, error) {
 
 	//create filemgr
 	fileMgr := filemanager.NewFileMgr(blockSize, filename)
-	fileMgr.OpenFile(filename)
 
 	//create b+tree
 	tree := btree.MakeTree(order, fileMgr)
