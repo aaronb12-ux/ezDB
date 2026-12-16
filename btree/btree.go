@@ -243,7 +243,7 @@ func serializeMetadataBlock(metadata *MetaDataBlock, page *filemanager.Page) err
 
 	for _, field := range fields {
 		buf := make([]byte, INT_SIZE)
-		binary.BigEndian.PutUint32(buf, field)
+		binary.BigEndian.PutUint32(buf, uint32(int32(field)))
 
 		_, err := page.Write(offset, buf)
 		if err != nil {
@@ -278,27 +278,29 @@ func deserializeMetadataBlock(page *filemanager.Page) (*MetaDataBlock, error) {
 			return nil, fmt.Errorf("Read nothing for field: %d", field)
 		}
 
-		*field = int(binary.BigEndian.Uint32(buf))
+		*field = int(int32(binary.BigEndian.Uint32(buf)))
 		offset += INT_SIZE
 	}
 
 	return metadata, nil
 }
 
-func writeMetadata(blockNum int, metadata *MetaDataBlock, fileMgr *filemanager.Filemgr) error {
-		//make a page
-		//serialize
-		//write to disk
-		page := filemanager.MakePage(fileMgr.BlockSize())
+func (tree *BTree) WriteMetadata() error {
+
+		metadata := &MetaDataBlock{
+
+		}
+
+		page := filemanager.MakePage(tree.FileMgr.BlockSize())
 		err := serializeMetadataBlock(metadata, page)
 
 		if err != nil {
 			return err
 		}
 
-		blk := filemanager.MakeBlock(fileMgr.Filename(), blockNum)
+		blk := filemanager.MakeBlock(tree.FileMgr.Filename(), 0)
 
-		return fileMgr.Write(blk, page)
+		return tree.FileMgr.Write(blk, page)
 }
 
 func (tree *BTree) writeNode(blockNum int, node *Node) error {

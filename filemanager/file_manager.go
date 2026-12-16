@@ -122,17 +122,6 @@ func (fm *Filemgr) OpenFile(filename string) *os.File  {
 
 }
 
-func (fm *Filemgr) CloseFile(filename string) error {
-
-	file := fm.GetOpenedFile()
-	if file == nil {
-		return os.ErrNotExist
-	}
-
-	err := file.Close()
-	return err
-}
-
 func (fm *Filemgr) GetWriteLog() []ReadWriteLogEntry {
 	return fm.writeLog
 }

@@ -28,11 +28,19 @@ func TestReadInExistingTree(t *testing.T) {
 	t.Logf("These are the current contents of the tree: Root Block Num %d, Order %d, Size %d, Height %d, NextBlock %d", 
 	tree.RootBlockNum, tree.Order, tree.Size, tree.Height, tree.NextBlock)
 
+	err := tree.Insert(0, []byte("adding value 0"))
+
+	if err == nil {
+		t.Log("Inserted value 0")
+	}
+
+	/*
 	closed := filemgr.CloseFile("test.db")
 
 	if closed == nil {
 		t.Logf("File closed.")
 	}
+		*/
 
 	existing := btree.MakeTree(4, filemgr)
 

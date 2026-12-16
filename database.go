@@ -5,7 +5,10 @@ import (
 	"errors"
 	"aaron/ezDB/btree"
 	"aaron/ezDB/filemanager"
+	"fmt"
+
 )
+
 
 type Database struct {
 	tree *btree.BTree
@@ -69,11 +72,13 @@ func (db *Database) Size() int {
 }
 
 func (db *Database) Close() error {
-	//flush any pending writes
-	//close the file
 
-	if db.fileMgr != nil && db.fileMgr.GetOpenedFile() != nil {
-		return db.fileMgr.GetOpenedFile().Close()
+	if db.fileMgr == nil || db.fileMgr.GetOpenedFile() == nil {
+		return nil
+	}
+
+	if db.tree.WriteMetadata(); err != nil {
+		return fmt.Errorf("failed to write metadata %w", err)
 	}
 
 	return nil

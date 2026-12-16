@@ -1,7 +1,7 @@
 package btree
 
 import (
-	//"fmt"
+	"fmt"
 	"sort"
 )
 
@@ -78,6 +78,7 @@ func (tree *BTree) Insert(key int, value []byte) error {
 		}
     
 		tree.RootBlockNum = blockNum
+		fmt.Println("adding the first value to the tree")
 		tree.Size = 1
 		tree.Height = 1
 		return nil
