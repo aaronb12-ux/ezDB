@@ -12,63 +12,49 @@ const (
 )
 
 // initializing the tree
-func MakeTree(order int, fileMgr *filemanager.Filemgr) *BTree {
+func MakeTree(order int, fileMgr *filemanager.Filemgr) (*BTree, error) {
+
+	if order < 3 {
+		return nil, fmt.Errorf("B+ tree order must be at least 3")
+	}
 
 	_, err := os.Stat(fileMgr.Filename())
+	fileMgr.OpenFile(fileMgr.Filename())
 
-	if os.IsNotExist(err) {
+	if err == nil { //DOES exist
 
-		fileMgr.OpenFile(fileMgr.Filename())
-		
-		if order < 3 {
-			panic("B+ tree order must be at least 3")
-		}
-
-		//need to write it to the db
-		metadatablock := &MetaDataBlock{
-			RootBlockNum: -1,
-			Order: order,
-			Size: 0,
-			Height: 0,
-			NextBlock: 1,
-		}
-
-		err := writeMetadata(0, metadatablock, fileMgr)
-
+		metadata, err := readMetadata(0, fileMgr)
 		if err != nil {
-			return nil
+			return nil, err
 		}
 
 		return &BTree{
 			FileMgr:      fileMgr,
-			RootBlockNum: -1, //-1 means no root yet
-			Order:        order,
-			Size:         0,
-			Height:       0,
-			NextBlock:    1, //block 0 is reserved
-		}
-	} else if err != nil {
-		return nil
-	} else { //read in existing tree
-
-		fileMgr.OpenFile(fileMgr.Filename())
-
-		MetaDataBlock, err := readMetadata(0, fileMgr)
-
-		if err != nil {
-			fmt.Println("error reading metadata")
-			return nil
-		}
-		fmt.Println("returning existing tree")
-		return &BTree{
-			FileMgr:      fileMgr,
-			RootBlockNum: MetaDataBlock.RootBlockNum,
-			Order:        MetaDataBlock.Order,
-			Size:         MetaDataBlock.Size,
-			Height:       MetaDataBlock.Height,
-			NextBlock:    MetaDataBlock.NextBlock,
-		}
+			RootBlockNum: metadata.RootBlockNum,
+			Order:        metadata.Order,
+			Size:         metadata.Size,
+			Height:       metadata.Height,
+			NextBlock:    metadata.NextBlock,
+		}, nil
 	}
+
+	//DOES NOT EXIST
+	
+	tree := &BTree{
+		FileMgr:      fileMgr,
+		RootBlockNum: -1,
+		Order:        order,
+		Size:         0,
+		Height:       0,
+		NextBlock:    1,
+	}
+
+	if err := tree.WriteMetadata(); err != nil {
+		fmt.Println("ERROR WRITING RETURN ERROR")
+		return nil, fmt.Errorf("error writing metadata")
+	}
+
+	return tree, nil
 
 }
 
@@ -286,21 +272,29 @@ func deserializeMetadataBlock(page *filemanager.Page) (*MetaDataBlock, error) {
 }
 
 func (tree *BTree) WriteMetadata() error {
+	
+	metadata := &MetaDataBlock{
+		RootBlockNum: tree.RootBlockNum,
+		Order:        tree.Order,
+		Size:         tree.Size,
+		Height:       tree.Height,
+		NextBlock:    tree.NextBlock,
+	}
+	fmt.Println("made metadata struct going to make page")
+	page := filemanager.MakePage(tree.FileMgr.BlockSize())
+	fmt.Println("page is made... going to serialize into a block")
+	err := serializeMetadataBlock(metadata, page)
+	fmt.Println("error serializing?", err)
 
-		metadata := &MetaDataBlock{
+	if err != nil {
+		
+		return err
+	
+	}
 
-		}
-
-		page := filemanager.MakePage(tree.FileMgr.BlockSize())
-		err := serializeMetadataBlock(metadata, page)
-
-		if err != nil {
-			return err
-		}
-
-		blk := filemanager.MakeBlock(tree.FileMgr.Filename(), 0)
-
-		return tree.FileMgr.Write(blk, page)
+	blk := filemanager.MakeBlock(tree.FileMgr.Filename(), 0)
+	fmt.Println("here is the block", blk)
+	return tree.FileMgr.Write(blk, page)
 }
 
 func (tree *BTree) writeNode(blockNum int, node *Node) error {
@@ -334,7 +328,7 @@ func (tree *BTree) readNode(blocknum int) (*Node, error) {
 }
 
 func readMetadata(blocknum int, fileMgr *filemanager.Filemgr) (*MetaDataBlock, error) {
-	
+
 	page := filemanager.MakePage(fileMgr.BlockSize())
 
 	blk := filemanager.MakeBlock(fileMgr.Filename(), blocknum)

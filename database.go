@@ -21,7 +21,11 @@ func Open(filename string, blockSize int, order int) (*Database, error) {
 	fileMgr := filemanager.NewFileMgr(blockSize, filename)
 
 	//create b+tree
-	tree := btree.MakeTree(order, fileMgr)
+	tree, err := btree.MakeTree(order, fileMgr)
+
+	if err != nil {
+		fmt.Errorf("Error reading/creating tree")
+	}
 
 	return &Database{
 		tree: tree,
@@ -77,7 +81,7 @@ func (db *Database) Close() error {
 		return nil
 	}
 
-	if db.tree.WriteMetadata(); err != nil {
+	if err := db.tree.WriteMetadata(); err != nil {
 		return fmt.Errorf("failed to write metadata %w", err)
 	}
 

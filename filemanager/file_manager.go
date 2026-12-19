@@ -72,40 +72,27 @@ func (fm *Filemgr) Read(blk *BlockID, p *Page) error {
 
 
 func (fm *Filemgr) Write(blk *BlockID, p *Page) error {
+    
+	if fm.openedFile == nil {
+		fmt.Println("error here...")
+        return fmt.Errorf("database file is not open")
+    }
 
+    offset := int64(blk.Number) * int64(fm.blocksize)
 
-	f := fm.openedFile //open the file
+    bytesWritten, err := fm.openedFile.WriteAt(p.Bytes(), offset)
+    if err != nil {
+		fmt.Println("error here...")
+        return fmt.Errorf("error writing bytes to file: %w", err)
+    }
 
-	offset := int64(blk.Number * fm.blocksize) //get the offset in the file (this is where we begin our write)
+    if bytesWritten != fm.blocksize {
+		fmt.Println("error here...")
+        return fmt.Errorf("incomplete write: expected %d bytes, wrote %d",
+            fm.blocksize, bytesWritten)
+    }
 
-	_, err := f.Seek(offset, 0) //seeking to the offset relative to the origin
-
-	if err != nil { //if there is an error seeking to the offset
-		return fmt.Errorf("error offsetting file %v", err) 
-	}
-
-	bytesWritten, err := f.WriteAt(p.Bytes(), offset) //writing to the file the bytes from the page
-
-	if err != nil { //if there is an error writing the bytes
-		return fmt.Errorf("error writing bytes to the file %v", err)
-	}
-
-	if bytesWritten != fm.blocksize { //if we do not write the appropriate amount of bytes
-		return fmt.Errorf("incomplete write: expected %d bytes, wrote %d", fm.blocksize, bytesWritten)
-	}
-
-	/*
-	newWriteEntry := ReadWriteLogEntry{ //create new writing log object
-		Timestamp: time.Now(),
-		BlockId: blk.Number,
-		BytesAmount: bytesWritten,
-		Bytes: string(p.bytes),
-	}
-
-	fm.writeLog = append(fm.writeLog, newWriteEntry)
-	*/
-	return nil
-
+    return nil
 }
 
 func (fm *Filemgr) OpenFile(filename string) *os.File  {
