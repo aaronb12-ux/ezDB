@@ -93,6 +93,7 @@ type Stats struct {
 	Size int
 	Height int
 	Order int
+	NextBlock int
 }
 
 func (db *Database) Stats() Stats {
@@ -100,5 +101,6 @@ func (db *Database) Stats() Stats {
 		Size: db.tree.Size,
 		Height: db.tree.Height,
 		Order: db.tree.Order,
+		NextBlock: db.tree.NextBlock,
 	}
 }

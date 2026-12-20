@@ -5,7 +5,7 @@ import (
 	"aaron/ezDB/btree"
 	"testing"
 	"fmt"
-	"aaron/ezDB/database"
+	"aaron/ezDB/testing-utils"
 
 )
 
@@ -25,31 +25,63 @@ func TestCreateDB(t *testing.T) {
 
 func TestReadInExistingTree(t *testing.T) {
 	
-	database.Open()
-	t.Logf("Making a new tree")
-	filemgr := filemanager.NewFileMgr(4096, "test.db")
-	tree, err := btree.MakeTree(4, filemgr)
+	db, err := testingutils.Open("test.db", 4096, 4)
 
 	if err != nil {
-		fmt.Print(err)
+		t.Logf("Error creating the database")
 	}
 
-	t.Logf("These are the current contents of the tree: Root Block Num %d, Order %d, Size %d, Height %d, NextBlock %d", 
-	tree.RootBlockNum, tree.Order, tree.Size, tree.Height, tree.NextBlock)
+	t.Log("Here is the size of the tree at creationg:")
 
-	err1 := tree.Insert(0, []byte("adding value 0"))
+	err1 := db.Put(0, []byte("entry0"))
 
 	if err1 == nil {
-		t.Log("Inserted value 0")
+		t.Log("Failed inserting the value 0")
 	}
 
+	err2 := db.Put(1, []byte("entry1"))
+
+	if err2 == nil {
+		t.Log("Failed inserting the value 0")
+	}
+
+
+	err3 := db.Put(2, []byte("entry3"))
+
+	if err3 == nil {
+		t.Log("Failed inserting the value 0")
+	}
+
+	db.Close()
+
+}
+
+func TestInsert(t *testing.T) {
+
+	filmgr := filemanager.NewFileMgr(4096, "test.db")
+	tree, _ := btree.MakeTree(4, filmgr)
+
+	fmt.Printf("The current state are before anything: order %d, size %d, nextblock %d, rootblocknum %d", tree.Order, tree.Size, tree.NextBlock, tree.RootBlockNum)
 	
-	existing, _ := btree.MakeTree(4, filemgr)
+	tree.Insert(0, []byte("entry0"))
 
-	t.Logf("These are the current contents of the tree: Root Block Num %d, Order %d, Size %d, Height %d, NextBlock %d", 
-	existing.RootBlockNum, existing.Order, existing.Size, existing.Height, existing.NextBlock)
+	fmt.Printf("The current state are first entry: order %d, size %d, nextblock %d, rootblocknum %d", tree.Order, tree.Size, tree.NextBlock, tree.RootBlockNum)
+
+	tree.Insert(1, []byte("entry1"))
 
 
+	fmt.Printf("The current state after second entry: order %d, size %d, nextblock %d, rootblocknum %d", tree.Order, tree.Size, tree.NextBlock, tree.RootBlockNum)
+
+	tree.WriteMetadata()
+
+	filmgr.GetOpenedFile().Close()
+
+	newfilmgr := filemanager.NewFileMgr(4096, "test.db")
+	newtree, _ := btree.MakeTree(4, newfilmgr)
+
+	fmt.Printf("The current state are after loading in: order %d, size %d, nextblock %d, rootblocknum %d", newtree.Order, newtree.Size, newtree.NextBlock, newtree.RootBlockNum)
+
+	
 
 
 
@@ -57,9 +89,8 @@ func TestReadInExistingTree(t *testing.T) {
 
 
 
-
-
-	
 
 
 }
+
+

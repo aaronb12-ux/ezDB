@@ -1,5 +1,4 @@
-package database
-
+package testingutils //for testing
 
 import (
 	"errors"
@@ -8,7 +7,6 @@ import (
 	"fmt"
 
 )
-
 
 type Database struct {
 	tree *btree.BTree
@@ -87,7 +85,6 @@ func (db *Database) Close() error {
 
 	return nil
 }
-
 
 type Stats struct {
 	Size int

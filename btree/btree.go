@@ -50,7 +50,6 @@ func MakeTree(order int, fileMgr *filemanager.Filemgr) (*BTree, error) {
 	}
 
 	if err := tree.WriteMetadata(); err != nil {
-		fmt.Println("ERROR WRITING RETURN ERROR")
 		return nil, fmt.Errorf("error writing metadata")
 	}
 
