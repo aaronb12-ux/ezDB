@@ -19,6 +19,10 @@ func (tree *BTree) Get(key int) ([]byte, bool, error) {
  
 	leaf, err := tree.readNode(leafBlockNumber)
 
+	if err != nil {
+		return nil, false, err
+	}
+
 	i := sort.SearchInts(leaf.Keys[:leaf.NumKeys], key) 
 
 	if i < leaf.NumKeys && leaf.Keys[i] == key { 

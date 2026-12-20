@@ -24,7 +24,7 @@ func Open(filename string, blockSize int, order int) (*Database, error) {
 	tree, err := btree.MakeTree(order, fileMgr)
 
 	if err != nil {
-		fmt.Errorf("Error reading/creating tree")
+		fmt.Errorf("Error reading/creating tree %v", err)
 	}
 
 	return &Database{

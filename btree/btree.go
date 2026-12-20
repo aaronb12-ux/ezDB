@@ -54,7 +54,6 @@ func MakeTree(order int, fileMgr *filemanager.Filemgr) (*BTree, error) {
 	}
 
 	return tree, nil
-
 }
 
 func (tree *BTree) allocateBlock() int {
@@ -166,12 +165,12 @@ func (tree *BTree) deserializeNode(page *filemanager.Page) (*Node, error) {
 
 	nextBlock := make([]byte, INT_SIZE)
 	page.Read(offset, nextBlock)
-	node.NextBlock = int(binary.BigEndian.Uint32(nextBlock))
+	node.NextBlock = int(int32(binary.BigEndian.Uint32(nextBlock)))
 	offset += INT_SIZE
 
 	parentBlock := make([]byte, INT_SIZE)
 	page.Read(offset, parentBlock)
-	node.ParentBlock = int(binary.BigEndian.Uint32(parentBlock))
+	node.ParentBlock = int(int32(binary.BigEndian.Uint32(parentBlock)))
 	offset += INT_SIZE
 
 	node.Keys = make([]int, tree.Order)
@@ -196,13 +195,13 @@ func (tree *BTree) deserializeNode(page *filemanager.Page) (*Node, error) {
 
 			node.Values[i] = make([]byte, valLength)
 			page.Read(offset, node.Values[i])
-			offset += INT_SIZE
+			offset += int(valLength)
 		}
 	} else {
 
 		node.ChildBlocks = make([]int, tree.Order+1)
 
-		for i := 0; i <= node.NumKeys+1; i++ {
+		for i := 0; i < node.NumKeys+1; i++ {
 
 			childBlockBytes := make([]byte, INT_SIZE)
 			page.Read(offset, childBlockBytes)

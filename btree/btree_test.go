@@ -23,7 +23,7 @@ func TestCreateDB(t *testing.T) {
 	
 }
 
-func TestReadInExistingTree(t *testing.T) {
+func TestRootSplit(t *testing.T) {
 	
 	db, err := testingutils.Open("test.db", 4096, 4)
 
@@ -56,41 +56,87 @@ func TestReadInExistingTree(t *testing.T) {
 
 }
 
-func TestInsert(t *testing.T) {
+func TestInsertRootBlock(t *testing.T) {
 
-	filmgr := filemanager.NewFileMgr(4096, "test.db")
+	//setup
+	filmgr := filemanager.NewFileMgr(4096, "testbtree.db")
 	tree, _ := btree.MakeTree(4, filmgr)
 
-	fmt.Printf("The current state are before anything: order %d, size %d, nextblock %d, rootblocknum %d", tree.Order, tree.Size, tree.NextBlock, tree.RootBlockNum)
+
+	//insert first
+	e0 := tree.Insert(0, []byte("val0"))
+	if e0 != nil {
+		t.Logf("error inserting value 0 %v", e0)
+	} else {
+		t.Log("added value 0")
+	}
+
+	//insert second
+	e1 := tree.Insert(1, []byte("val1"))
+	if e1 != nil {
+		t.Logf("error inserting value 1 %v", 1)
+	} else {
+		t.Log("added value 1")
+	}
+
+	//insert third
+	e2 := tree.Insert(2, []byte("val2"))
+	if e2 != nil {
+		t.Logf("error inserting value 2 %v", 2)
+	} else {
+		t.Log("added value 2")
+	}
+
+
+	//checking new stats
+	t.Logf("Here are the stats of the tree: height - %v, nextblock - %v, size - %v, order - %v", tree.Height, tree.NextBlock, tree.Size, tree.Order,)
 	
-	tree.Insert(0, []byte("entry0"))
 
-	fmt.Printf("The current state are first entry: order %d, size %d, nextblock %d, rootblocknum %d", tree.Order, tree.Size, tree.NextBlock, tree.RootBlockNum)
-
-	tree.Insert(1, []byte("entry1"))
-
-
-	fmt.Printf("The current state after second entry: order %d, size %d, nextblock %d, rootblocknum %d", tree.Order, tree.Size, tree.NextBlock, tree.RootBlockNum)
-
-	tree.WriteMetadata()
-
-	filmgr.GetOpenedFile().Close()
-
-	newfilmgr := filemanager.NewFileMgr(4096, "test.db")
-	newtree, _ := btree.MakeTree(4, newfilmgr)
-
-	fmt.Printf("The current state are after loading in: order %d, size %d, nextblock %d, rootblocknum %d", newtree.Order, newtree.Size, newtree.NextBlock, newtree.RootBlockNum)
-
+	e3 := tree.Insert(3, []byte("val3"))
+	if e3 != nil {
+		t.Logf("error inserting value 3 %v", e3)
+	} else {
+		t.Log("added value 3")
+	}
+	
+	//checking new stats - everything looks good
+	t.Logf("Here are the stats of the tree after split: height - %v, nextblock - %v, size - %v, order - %v", tree.Height, tree.NextBlock, tree.Size, tree.Order,)
 	
 
+	//testing reading in
+	val0, found0, err0 := tree.Get(0)
+	if found0 && err0 == nil {
+		t.Logf("We found value %v", string(val0))
+	} else {
+		t.Logf("Error finding value for key 0: %v", err0)
+	}
+
+	val1, found1, err1 := tree.Get(1)
+	if found1 && err1 == nil {
+		t.Logf("We found value %v", string(val1))
+	} else {
+		t.Logf("Error finding value for key 0: %v", err1)
+	}
 
 
+	val2, found2, err2 := tree.Get(2)
+	if found2&& err2 == nil {
+		t.Logf("We found value %v", string(val2))
+	} else {
+		t.Logf("Error finding value for key 0: %v", err2)
+	}
+
+
+
+	val3, found3, err3 := tree.Get(3)
+	if found3 && err3 == nil {
+		t.Logf("We found value %v", string(val3))
+	} else {
+		t.Logf("Error finding value for key 0: %v", err3)
+	}
 	
-
-
-
-
-
 }
+
+
 
 
