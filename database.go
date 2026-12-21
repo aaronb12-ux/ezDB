@@ -88,7 +88,6 @@ func (db *Database) Close() error {
 	return nil
 }
 
-
 type Stats struct {
 	Size int
 	Height int
