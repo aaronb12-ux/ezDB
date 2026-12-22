@@ -416,3 +416,299 @@ func TestRandomizedInsertion(t *testing.T) {
         }
     }
 }
+
+
+func TestDescendingInsertion(t *testing.T) { //Tests whether the tree handles the opposite of the original ascending insertion pattern.
+    path := filepath.Join(t.TempDir(), "test.db")
+
+    db, err := testingutils.Open(path, 4096, 4)
+    if err != nil {
+        t.Fatalf("failed to create database: %v", err)
+    }
+
+    for i := 100; i >= 1; i-- {
+        value := []byte(fmt.Sprintf("val%d", i))
+
+        if err := db.Put(i, value); err != nil {
+            t.Fatalf("failed to insert key %d: %v", i, err)
+        }
+    }
+
+    if db.Size() != 100 {
+        t.Fatalf("expected size 100, got %d", db.Size())
+    }
+
+    for i := 1; i <= 100; i++ {
+        value, found := db.Get(i)
+
+        if !found {
+            t.Fatalf("key %d not found", i)
+        }
+
+        expected := fmt.Sprintf("val%d", i)
+        if string(value) != expected {
+            t.Fatalf("key %d: expected %q, got %q", i, expected, value)
+        }
+    }
+
+    if err := db.Close(); err != nil {
+        t.Fatalf("failed to close database: %v", err)
+    }
+}
+
+
+func TestDuplicateKeyUpdate(t *testing.T) { //Tests that inserting an existing key updates its value without increasing the database size.
+    path := filepath.Join(t.TempDir(), "test.db")
+
+    db, err := testingutils.Open(path, 4096, 4)
+    if err != nil {
+        t.Fatalf("failed to create database: %v", err)
+    }
+
+    for i := 0; i < 10; i++ {
+        if err := db.Put(i, []byte(fmt.Sprintf("val%d", i))); err != nil {
+            t.Fatalf("failed to insert key %d: %v", i, err)
+        }
+    }
+
+    originalSize := db.Size()
+
+    // Update an existing key
+    if err := db.Put(5, []byte("updated")); err != nil {
+        t.Fatalf("failed to update key 5: %v", err)
+    }
+
+    if db.Size() != originalSize {
+        t.Fatalf("size changed after duplicate update: expected %d, got %d",
+            originalSize, db.Size())
+    }
+
+    value, found := db.Get(5)
+
+    if !found {
+        t.Fatal("key 5 not found after update")
+    }
+
+    if string(value) != "updated" {
+        t.Fatalf("expected updated value, got %q", value)
+    }
+
+    // Verify other keys were unaffected
+    for i := 0; i < 10; i++ {
+        if i == 5 {
+            continue
+        }
+
+        value, found := db.Get(i)
+        if !found {
+            t.Fatalf("key %d disappeared after update", i)
+        }
+
+        expected := fmt.Sprintf("val%d", i)
+        if string(value) != expected {
+            t.Fatalf("key %d: expected %q, got %q", i, expected, value)
+        }
+    }
+
+    if err := db.Close(); err != nil {
+        t.Fatalf("failed to close database: %v", err)
+    }
+}
+ 
+func TestEmptyDatabase(t *testing.T) { //Tests that Get() behaves correctly when no records have been inserted.
+    path := filepath.Join(t.TempDir(), "test.db")
+
+    db, err := testingutils.Open(path, 4096, 4)
+    if err != nil {
+        t.Fatalf("failed to create database: %v", err)
+    }
+
+    if db.Size() != 0 {
+        t.Fatalf("expected size 0, got %d", db.Size())
+    }
+
+    value, found := db.Get(10)
+
+    if found {
+        t.Fatalf("expected key not to exist, got value %q", value)
+    }
+
+    if err := db.Close(); err != nil {
+        t.Fatalf("failed to close database: %v", err)
+    }
+}
+
+
+func TestMissingKey(t *testing.T) { //Tests that searching for a nonexistent key in a populated tree doesn't return an incorrect result.
+    path := filepath.Join(t.TempDir(), "test.db")
+
+    db, err := testingutils.Open(path, 4096, 4)
+    if err != nil {
+        t.Fatalf("failed to create database: %v", err)
+    }
+
+    for i := 0; i < 20; i++ {
+        if err := db.Put(i, []byte(fmt.Sprintf("val%d", i))); err != nil {
+            t.Fatalf("failed to insert key %d: %v", i, err)
+        }
+    }
+
+    missingKeys := []int{-10, -1, 20, 50, 100}
+
+    for _, key := range missingKeys {
+        value, found := db.Get(key)
+
+        if found {
+            t.Fatalf("unexpectedly found missing key %d with value %q", key, value)
+        }
+    }
+
+    if err := db.Close(); err != nil {
+        t.Fatalf("failed to close database: %v", err)
+    }
+}
+
+
+
+func TestRandomizedInsertionPersistence(t *testing.T) { //Your existing randomized test only verifies insertion and retrieval in the same session. This adds disk persistence to that scenario.
+    path := filepath.Join(t.TempDir(), "test.db")
+
+    db, err := testingutils.Open(path, 4096, 4)
+    if err != nil {
+        t.Fatalf("failed to create database: %v", err)
+    }
+
+    keys := rand.New(rand.NewSource(42)).Perm(100)
+
+    for _, key := range keys {
+        if err := db.Put(key, []byte(fmt.Sprintf("val%d", key))); err != nil {
+            t.Fatalf("failed to insert key %d: %v", key, err)
+        }
+    }
+
+    if err := db.Close(); err != nil {
+        t.Fatalf("failed to close database: %v", err)
+    }
+
+    // Reopen
+    db, err = testingutils.Open(path, 4096, 4)
+    if err != nil {
+        t.Fatalf("failed to reopen database: %v", err)
+    }
+
+    if db.Size() != 100 {
+        t.Fatalf("expected size 100, got %d", db.Size())
+    }
+
+    for i := 0; i < 100; i++ {
+        value, found := db.Get(i)
+
+        if !found {
+            t.Fatalf("key %d not found after reopening", i)
+        }
+
+        expected := fmt.Sprintf("val%d", i)
+        if string(value) != expected {
+            t.Fatalf("key %d: expected %q, got %q", i, expected, value)
+        }
+    }
+
+    if err := db.Close(); err != nil {
+        t.Fatalf("failed to close database: %v", err)
+    }
+}
+
+
+func TestUpdatePersistence(t *testing.T) { //This ensures duplicate-key updates survive reopening.
+    path := filepath.Join(t.TempDir(), "test.db")
+
+    db, err := testingutils.Open(path, 4096, 4)
+    if err != nil {
+        t.Fatalf("failed to create database: %v", err)
+    }
+
+    for i := 0; i < 20; i++ {
+        if err := db.Put(i, []byte(fmt.Sprintf("val%d", i))); err != nil {
+            t.Fatalf("failed to insert key %d: %v", i, err)
+        }
+    }
+
+    if err := db.Put(10, []byte("updated")); err != nil {
+        t.Fatalf("failed to update key 10: %v", err)
+    }
+
+    if err := db.Close(); err != nil {
+        t.Fatalf("failed to close database: %v", err)
+    }
+
+    db, err = testingutils.Open(path, 4096, 4)
+    if err != nil {
+        t.Fatalf("failed to reopen database: %v", err)
+    }
+
+    value, found := db.Get(10)
+
+    if !found {
+        t.Fatal("key 10 not found after reopening")
+    }
+
+    if string(value) != "updated" {
+        t.Fatalf("expected updated value, got %q", value)
+    }
+
+    if db.Size() != 20 {
+        t.Fatalf("expected size 20, got %d", db.Size())
+    }
+
+    if err := db.Close(); err != nil {
+        t.Fatalf("failed to close database: %v", err)
+    }
+}
+ 
+func TestDifferentValueLengths(t *testing.T) { //This is particularly important because your leaf serialization stores variable-length values.
+    path := filepath.Join(t.TempDir(), "test.db")
+
+    db, err := testingutils.Open(path, 4096, 4)
+    if err != nil {
+        t.Fatalf("failed to create database: %v", err)
+    }
+
+    values := map[int][]byte{
+        1: []byte("a"),
+        2: []byte("short"),
+        3: []byte("a much longer value"),
+        4: []byte(""),
+        5: []byte("another value with a different length"),
+    }
+
+    for key, value := range values {
+        if err := db.Put(key, value); err != nil {
+            t.Fatalf("failed to insert key %d: %v", key, err)
+        }
+    }
+
+    if err := db.Close(); err != nil {
+        t.Fatalf("failed to close database: %v", err)
+    }
+
+    db, err = testingutils.Open(path, 4096, 4)
+    if err != nil {
+        t.Fatalf("failed to reopen database: %v", err)
+    }
+
+    for key, expected := range values {
+        actual, found := db.Get(key)
+
+        if !found {
+            t.Fatalf("key %d not found after reopening", key)
+        }
+
+        if string(actual) != string(expected) {
+            t.Fatalf("key %d: expected %q, got %q", key, expected, actual)
+        }
+    }
+
+    if err := db.Close(); err != nil {
+        t.Fatalf("failed to close database: %v", err)
+    }
+}
