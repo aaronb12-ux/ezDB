@@ -132,7 +132,7 @@ func (tree *BTree) insertIntoLeaf(leaf *Node, key int, value []byte) bool {
 		return true
 	}
 
-	for j := leaf.NumKeys; j >= i; j-- { //shift over all values to the right of the insertion index
+	for j := leaf.NumKeys; j > i; j-- { //shift over all values to the right of the insertion index
 		leaf.Keys[j] = leaf.Keys[j - 1]
 		leaf.Values[j] = leaf.Values[j - 1]
 	}

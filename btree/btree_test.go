@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"testing"
+	"math/rand"
 )
 
 func TestCreateDB(t *testing.T) {
@@ -247,5 +248,171 @@ func TestInternalNodeSplit(t *testing.T) {
 
 		t.Logf("Successfully retrieved key %d: %s", i, value)
 	}
+}
 
+func TestPersistenceAfterReopen(t *testing.T) {
+    path := filepath.Join(t.TempDir(), "test.db")
+
+    // Create database
+    db, err := testingutils.Open(path, 4096, 4)
+    if err != nil {
+        t.Fatalf("failed to create database: %v", err)
+    }
+
+    // Insert 20 records
+    for i := 0; i < 20; i++ {
+        value := []byte(fmt.Sprintf("val%d", i))
+
+        if err := db.Put(i, value); err != nil {
+            t.Fatalf("failed to insert key %d: %v", i, err)
+        }
+    }
+
+    // Close database and persist metadata
+    if err := db.Close(); err != nil {
+        t.Fatalf("failed to close database: %v", err)
+    }
+
+    // Reopen database from the same file
+    db, err = testingutils.Open(path, 4096, 4)
+    if err != nil {
+        t.Fatalf("failed to reopen database: %v", err)
+    }
+    defer db.Close()
+
+    // Verify metadata
+    stats := db.Stats()
+
+    if stats.Size != 20 {
+        t.Fatalf("expected size 20, got %d", stats.Size)
+    }
+
+    if stats.Height != 3 {
+        t.Fatalf("expected height 3, got %d", stats.Height)
+    }
+
+    // Verify every record survived reopening
+    for i := 0; i < 20; i++ {
+        value, found := db.Get(i)
+
+        if !found {
+            t.Fatalf("key %d not found after reopening", i)
+        }
+
+        expected := fmt.Sprintf("val%d", i)
+        if string(value) != expected {
+            t.Fatalf("key %d: expected %q, got %q", i, expected, value)
+        }
+    }
+}
+
+
+func TestPersistenceAfterReopenAndInsert(t *testing.T) {
+    path := filepath.Join(t.TempDir(), "test.db")
+
+    // Create database and insert initial records
+    db, err := testingutils.Open(path, 4096, 4)
+    if err != nil {
+        t.Fatalf("failed to create database: %v", err)
+    }
+
+    for i := 0; i < 20; i++ {
+        value := []byte(fmt.Sprintf("val%d", i))
+        if err := db.Put(i, value); err != nil {
+            t.Fatalf("failed to insert key %d: %v", i, err)
+        }
+    }
+
+    if err := db.Close(); err != nil {
+        t.Fatalf("failed to close database: %v", err)
+    }
+
+    // Reopen existing database
+    db, err = testingutils.Open(path, 4096, 4)
+    if err != nil {
+        t.Fatalf("failed to reopen database: %v", err)
+    }
+
+    // Insert 20 additional records
+    for i := 20; i < 40; i++ {
+        value := []byte(fmt.Sprintf("val%d", i))
+        if err := db.Put(i, value); err != nil {
+            t.Fatalf("failed to insert key %d after reopening: %v", i, err)
+        }
+    }
+
+    if db.Size() != 40 {
+        t.Fatalf("expected size 40, got %d", db.Size())
+    }
+
+    if err := db.Close(); err != nil {
+        t.Fatalf("failed to close database after additional inserts: %v", err)
+    }
+
+    // Reopen a second time
+    db, err = testingutils.Open(path, 4096, 4)
+    if err != nil {
+        t.Fatalf("failed to reopen database a second time: %v", err)
+    }
+    defer db.Close()
+
+    // Verify all 40 records
+    if db.Size() != 40 {
+        t.Fatalf("expected size 40 after second reopen, got %d", db.Size())
+    }
+
+    for i := 0; i < 40; i++ {
+        value, found := db.Get(i)
+
+        if !found {
+            t.Fatalf("key %d not found after second reopen", i)
+        }
+
+        expected := fmt.Sprintf("val%d", i)
+        if string(value) != expected {
+            t.Fatalf("key %d: expected %q, got %q", i, expected, value)
+        }
+    }
+}
+
+
+func TestRandomizedInsertion(t *testing.T) {
+    path := filepath.Join(t.TempDir(), "test.db")
+
+    db, err := testingutils.Open(path, 4096, 4)
+    if err != nil {
+        t.Fatalf("failed to create database: %v", err)
+    }
+    defer db.Close()
+
+    // Generate 100 keys
+    keys := rand.New(rand.NewSource(42)).Perm(100)
+
+    // Insert in randomized order
+    for _, key := range keys {
+        value := []byte(fmt.Sprintf("val%d", key))
+
+        if err := db.Put(key, value); err != nil {
+            t.Fatalf("failed to insert key %d: %v", key, err)
+        }
+    }
+
+    // Verify database size
+    if db.Size() != 100 {
+        t.Fatalf("expected size 100, got %d", db.Size())
+    }
+
+    // Verify every key and value
+    for i := 0; i < 100; i++ {
+        value, found := db.Get(i)
+
+        if !found {
+            t.Fatalf("key %d not found", i)
+        }
+
+        expected := fmt.Sprintf("val%d", i)
+        if string(value) != expected {
+            t.Fatalf("key %d: expected %q, got %q", i, expected, value)
+        }
+    }
 }

@@ -24,8 +24,8 @@ func Open(filename string, blockSize int, order int) (*Database, error) {
 	tree, err := btree.MakeTree(order, fileMgr)
 
 	if err != nil {
-		fmt.Errorf("Error reading/creating tree %v", err)
-	}
+    return nil, fmt.Errorf("error reading/creating tree: %w", err)
+	}		
 
 	return &Database{
 		tree: tree,
@@ -76,16 +76,19 @@ func (db *Database) Size() int {
 }
 
 func (db *Database) Close() error {
+    if db.fileMgr == nil || db.fileMgr.GetOpenedFile() == nil {
+        return nil
+    }
 
-	if db.fileMgr == nil || db.fileMgr.GetOpenedFile() == nil {
-		return nil
-	}
+    if err := db.tree.WriteMetadata(); err != nil {
+        return fmt.Errorf("failed to write metadata: %w", err)
+    }
 
-	if err := db.tree.WriteMetadata(); err != nil {
-		return fmt.Errorf("failed to write metadata %w", err)
-	}
+    if err := db.fileMgr.GetOpenedFile().Close(); err != nil {
+        return fmt.Errorf("failed to close database file: %w", err)
+    }
 
-	return nil
+    return nil
 }
 
 type Stats struct {
