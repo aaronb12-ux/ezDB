@@ -219,8 +219,6 @@ func createTestTree(t *testing.T, order int) *btree.BTree {
 func TestInternalNodeSplit(t *testing.T) {
 	tree := createTestTree(t, 4)
 
-	// Insert enough keys to force multiple leaf splits
-	// and eventually an internal node split.
 	for i := 0; i < 20; i++ {
 		err := tree.Insert(i, []byte(fmt.Sprintf("val%d", i)))
 		if err != nil {
@@ -228,7 +226,6 @@ func TestInternalNodeSplit(t *testing.T) {
 		}
 	}
 
-	// Verify every inserted key can be retrieved.
 	for i := 0; i < 20; i++ {
 		value, found, err := tree.Get(i)
 
@@ -418,7 +415,7 @@ func TestRandomizedInsertion(t *testing.T) {
 }
 
 
-func TestDescendingInsertion(t *testing.T) { //Tests whether the tree handles the opposite of the original ascending insertion pattern.
+func TestDescendingInsertion(t *testing.T) { // Tests whether the tree handles the opposite of the original ascending insertion pattern
     path := filepath.Join(t.TempDir(), "test.db")
 
     db, err := testingutils.Open(path, 4096, 4)
@@ -457,7 +454,7 @@ func TestDescendingInsertion(t *testing.T) { //Tests whether the tree handles th
 }
 
 
-func TestDuplicateKeyUpdate(t *testing.T) { //Tests that inserting an existing key updates its value without increasing the database size.
+func TestDuplicateKeyUpdate(t *testing.T) { // Tests that inserting an existing key updates its value without increasing the database size
     path := filepath.Join(t.TempDir(), "test.db")
 
     db, err := testingutils.Open(path, 4096, 4)
@@ -515,7 +512,7 @@ func TestDuplicateKeyUpdate(t *testing.T) { //Tests that inserting an existing k
     }
 }
  
-func TestEmptyDatabase(t *testing.T) { //Tests that Get() behaves correctly when no records have been inserted.
+func TestEmptyDatabase(t *testing.T) { // Tests that Get() behaves correctly when no records have been inserted
     path := filepath.Join(t.TempDir(), "test.db")
 
     db, err := testingutils.Open(path, 4096, 4)
@@ -539,7 +536,7 @@ func TestEmptyDatabase(t *testing.T) { //Tests that Get() behaves correctly when
 }
 
 
-func TestMissingKey(t *testing.T) { //Tests that searching for a nonexistent key in a populated tree doesn't return an incorrect result.
+func TestMissingKey(t *testing.T) { // Tests that searching for a nonexistent key in a populated tree doesn't return an incorrect result.
     path := filepath.Join(t.TempDir(), "test.db")
 
     db, err := testingutils.Open(path, 4096, 4)
@@ -570,7 +567,7 @@ func TestMissingKey(t *testing.T) { //Tests that searching for a nonexistent key
 
 
 
-func TestRandomizedInsertionPersistence(t *testing.T) { //Your existing randomized test only verifies insertion and retrieval in the same session. This adds disk persistence to that scenario.
+func TestRandomizedInsertionPersistence(t *testing.T) { //This adds disk persistence to the scenario of random puts and gets.
     path := filepath.Join(t.TempDir(), "test.db")
 
     db, err := testingutils.Open(path, 4096, 4)
@@ -619,7 +616,7 @@ func TestRandomizedInsertionPersistence(t *testing.T) { //Your existing randomiz
 }
 
 
-func TestUpdatePersistence(t *testing.T) { //This ensures duplicate-key updates survive reopening.
+func TestUpdatePersistence(t *testing.T) { //This ensures duplicate-key updates survive reopening
     path := filepath.Join(t.TempDir(), "test.db")
 
     db, err := testingutils.Open(path, 4096, 4)
@@ -665,7 +662,7 @@ func TestUpdatePersistence(t *testing.T) { //This ensures duplicate-key updates 
     }
 }
  
-func TestDifferentValueLengths(t *testing.T) { //This is particularly important because your leaf serialization stores variable-length values.
+func TestDifferentValueLengths(t *testing.T) { //leaf serialization stores variable-length values
     path := filepath.Join(t.TempDir(), "test.db")
 
     db, err := testingutils.Open(path, 4096, 4)
