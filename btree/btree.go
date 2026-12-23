@@ -39,7 +39,7 @@ func MakeTree(order int, fileMgr *filemanager.Filemgr) (*BTree, error) {
 	}
 
 	//DOES NOT EXIST
-	
+
 	tree := &BTree{
 		FileMgr:      fileMgr,
 		RootBlockNum: -1,
@@ -140,16 +140,15 @@ func (tree *BTree) serializeNode(node *Node, page *filemanager.Page) error {
 		}
 	}
 
+	if node.IsLeaf {
 
-	for i := 0; i < len(node.IsDeleted); i++ {
-		deletedBytes := make([]byte, INT_SIZE)                       
-		binary.BigEndian.PutUint32(deletedBytes, uint32(node.IsDeleted[i]))
-		page.Write(offset, deletedBytes)                              
-		offset += INT_SIZE
+		for i := 0; i < node.NumKeys; i++ {
+			deletedBytes := make([]byte, INT_SIZE)
+			binary.BigEndian.PutUint32(deletedBytes, uint32(node.IsDeleted[i]))
+			page.Write(offset, deletedBytes)
+			offset += INT_SIZE
+		}
 	}
-	
-
-
 	return nil
 }
 
@@ -220,13 +219,14 @@ func (tree *BTree) deserializeNode(page *filemanager.Page) (*Node, error) {
 		}
 	}
 
-
-	for i := 0; i < len(node.IsDeleted); i++ {
-
+	if node.IsLeaf {
+		node.IsDeleted = make([]int, tree.Order)
+		for i := 0; i < node.NumKeys; i++ {
 			deletedBytes := make([]byte, INT_SIZE)
 			page.Read(offset, deletedBytes)
 			node.IsDeleted[i] = int(binary.BigEndian.Uint32(deletedBytes))
 			offset += INT_SIZE
+		}
 	}
 
 	return node, nil
@@ -289,7 +289,7 @@ func deserializeMetadataBlock(page *filemanager.Page) (*MetaDataBlock, error) {
 }
 
 func (tree *BTree) WriteMetadata() error {
-	
+
 	metadata := &MetaDataBlock{
 		RootBlockNum: tree.RootBlockNum,
 		Order:        tree.Order,
@@ -302,9 +302,9 @@ func (tree *BTree) WriteMetadata() error {
 	err := serializeMetadataBlock(metadata, page)
 
 	if err != nil {
-		
+
 		return err
-	
+
 	}
 
 	blk := filemanager.MakeBlock(tree.FileMgr.Filename(), 0)
@@ -356,3 +356,4 @@ func readMetadata(blocknum int, fileMgr *filemanager.Filemgr) (*MetaDataBlock, e
 
 	return deserializeMetadataBlock(page)
 }
+
