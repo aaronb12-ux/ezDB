@@ -12,6 +12,7 @@ type BTree struct {
 	Size       int //number of keys 
 	Height     int //height of the tree
 	NextBlock  int //next available block
+	NumDeleted int
 }
 
 //this struct represents a single node in the B+ tree
@@ -32,4 +33,5 @@ type MetaDataBlock struct {
 	Size int
 	Height int
 	NextBlock int
+	NumDeleted int
 }

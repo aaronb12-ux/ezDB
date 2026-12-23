@@ -8,8 +8,29 @@ import (
 	"path/filepath"
 	"testing"
 	"math/rand"
+    "bytes"
 )
 
+
+func newDeleteTestTree(t *testing.T, order int) *btree.BTree {
+    t.Helper()
+
+    path := filepath.Join(t.TempDir(), "test.db")
+    fm := filemanager.NewFileMgr(4096, path)
+
+    tree, err := btree.MakeTree(order, fm)
+    if err != nil {
+        t.Fatal(err)
+    }
+
+    t.Cleanup(func() {
+        if f := tree.FileMgr.GetOpenedFile(); f != nil {
+            _ = f.Close()
+        }
+    })
+
+    return tree
+}
 
 func TestCreateDB(t *testing.T) {
 
@@ -772,4 +793,185 @@ func TestSimpleDeletion(t *testing.T) {
 	if deleted {
 		t.Fatal("Expected second deletion to return false")
 	}
+}
+
+func TestDeleteEmptyTree(t *testing.T) {
+    tree := newDeleteTestTree(t, 4)
+
+    deleted, err := tree.Delete(10)
+
+    if err != nil {
+        t.Fatal(err)
+    }
+
+    if deleted {
+        t.Fatal("expected deletion to return false")
+    }
+}
+
+
+func TestDeleteExistingKey(t *testing.T) {
+    tree := newDeleteTestTree(t, 4)
+
+    if err := tree.Insert(10, []byte("hello")); err != nil {
+        t.Fatal(err)
+    }
+
+    deleted, err := tree.Delete(10)
+
+    if err != nil {
+        t.Fatal(err)
+    }
+
+    if !deleted {
+        t.Fatal("expected deletion to return true")
+    }
+
+    value, found, err := tree.Get(10)
+
+    if err != nil {
+        t.Fatal(err)
+    }
+
+    if found {
+        t.Fatalf("deleted key should not be found, got %s", value)
+    }
+}
+
+
+func TestDeleteNonexistentKey(t *testing.T) {
+    tree := newDeleteTestTree(t, 4)
+
+    if err := tree.Insert(10, []byte("hello")); err != nil {
+        t.Fatal(err)
+    }
+
+    deleted, err := tree.Delete(99)
+
+    if err != nil {
+        t.Fatal(err)
+    }
+
+    if deleted {
+        t.Fatal("expected deletion to return false")
+    }
+
+    value, found, err := tree.Get(10)
+
+    if err != nil {
+        t.Fatal(err)
+    }
+
+    if !found || !bytes.Equal(value, []byte("hello")) {
+        t.Fatal("existing key was unexpectedly affected")
+    }
+}
+
+
+func TestDeleteAlreadyDeletedKey(t *testing.T) {
+    tree := newDeleteTestTree(t, 4)
+
+    if err := tree.Insert(10, []byte("hello")); err != nil {
+        t.Fatal(err)
+    }
+
+    _, err := tree.Delete(10)
+    if err != nil {
+        t.Fatal(err)
+    }
+
+    deleted, err := tree.Delete(10)
+
+    if err == nil {
+        t.Fatal("expected error when deleting an already deleted key")
+    }
+
+    if deleted {
+        t.Fatal("expected deletion to return false")
+    }
+}
+
+
+func TestDeleteDoesNotAffectOtherKeys(t *testing.T) {
+    tree := newDeleteTestTree(t, 4)
+
+    for i := 0; i < 10; i++ {
+        value := []byte(fmt.Sprintf("value%d", i))
+
+        if err := tree.Insert(i, value); err != nil {
+            t.Fatal(err)
+        }
+    }
+
+    _, err := tree.Delete(5)
+    if err != nil {
+        t.Fatal(err)
+    }
+
+    for i := 0; i < 10; i++ {
+        value, found, err := tree.Get(i)
+
+        if err != nil {
+            t.Fatal(err)
+        }
+
+        if i == 5 {
+            if found {
+                t.Fatalf("key %d should be deleted", i)
+            }
+            continue
+        }
+
+        expected := []byte(fmt.Sprintf("value%d", i))
+
+        if !found || !bytes.Equal(value, expected) {
+            t.Fatalf("key %d was unexpectedly affected", i)
+        }
+    }
+}
+
+
+func TestDeleteAcrossMultipleLeaves(t *testing.T) {
+    tree := newDeleteTestTree(t, 4)
+
+    for i := 0; i < 30; i++ {
+        if err := tree.Insert(i, []byte(fmt.Sprintf("value%d", i))); err != nil {
+            t.Fatal(err)
+        }
+    }
+
+    keysToDelete := []int{0, 3, 8, 14, 19, 25, 29}
+
+    for _, key := range keysToDelete {
+        deleted, err := tree.Delete(key)
+
+        if err != nil {
+            t.Fatalf("error deleting key %d: %v", key, err)
+        }
+
+        if !deleted {
+            t.Fatalf("expected key %d to be deleted", key)
+        }
+    }
+
+    for i := 0; i < 30; i++ {
+        _, found, err := tree.Get(i)
+
+        if err != nil {
+            t.Fatal(err)
+        }
+
+        shouldExist := true
+
+        for _, deletedKey := range keysToDelete {
+            if i == deletedKey {
+                shouldExist = false
+                break
+            }
+        }
+
+        if found != shouldExist {
+            t.Fatalf("unexpected lookup result for key %d: found=%v", i, found)
+        }
+    }
 }

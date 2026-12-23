@@ -315,7 +315,6 @@ func (tree *BTree) splitInternal(nodeBlockNum int, node *Node) error {
 
 func (tree *BTree) Delete(key int) (bool, error) { //tombstone deletion
 
-	//empty tree
 	if tree.RootBlockNum == -1 {
 		return false, nil
 	}
@@ -328,10 +327,6 @@ func (tree *BTree) Delete(key int) (bool, error) { //tombstone deletion
 
 	leaf, err := tree.readNode(leafBlockNum) //deserialize the block into a leaf node object in memory
 
-	fmt.Println("Order:", tree.Order)
-	fmt.Println("Length:", len(leaf.IsDeleted))
-	fmt.Println("Values:", leaf.IsDeleted)
-
 	i := sort.SearchInts(leaf.Keys[:leaf.NumKeys], key) //find the index where the key is
 
 	if i >= leaf.NumKeys || leaf.Keys[i] != key {
@@ -340,8 +335,32 @@ func (tree *BTree) Delete(key int) (bool, error) { //tombstone deletion
 		return false, fmt.Errorf("Key is already marked as deleted. Not deleting.")
 	} else {
 		leaf.IsDeleted[i] = 1 //set at deleted
+		tree.Size --
+		tree.NumDeleted ++
 		tree.writeNode(leafBlockNum, leaf)
+		tree.WriteMetadata()
+
+		if (100 * (tree.NumDeleted / tree.Size)) > (0.30 * 100) {
+			tree.Compact()
+		}
+
 		return true, nil
 	}
+}
 
+func (tree *BTree) Compact() {
+
+	// Steps:
+		// find leftmost leaf
+		// follow its nextBlock pointers
+		// continously gather all key,value pairs
+		//continue until nextblock is undefined (we have reached the end)
+	
+	//then rebuild the tree
+	
+}
+
+
+func getLeftmostLeaf() {
+	
 }

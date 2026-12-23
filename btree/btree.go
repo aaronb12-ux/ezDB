@@ -35,6 +35,7 @@ func MakeTree(order int, fileMgr *filemanager.Filemgr) (*BTree, error) {
 			Size:         metadata.Size,
 			Height:       metadata.Height,
 			NextBlock:    metadata.NextBlock,
+			NumDeleted: metadata.NumDeleted,
 		}, nil
 	}
 
@@ -47,6 +48,7 @@ func MakeTree(order int, fileMgr *filemanager.Filemgr) (*BTree, error) {
 		Size:         0,
 		Height:       0,
 		NextBlock:    1,
+		NumDeleted:   0,
 	}
 
 	if err := tree.WriteMetadata(); err != nil {
@@ -192,16 +194,12 @@ func (tree *BTree) deserializeNode(page *filemanager.Page) (*Node, error) {
 	}
 
 	if node.IsLeaf {
-
 		node.Values = make([][]byte, tree.Order)
-
 		for i := 0; i < node.NumKeys; i++ {
-
 			lengthOfValue := make([]byte, INT_SIZE)
 			page.Read(offset, lengthOfValue)
 			valLength := binary.BigEndian.Uint32(lengthOfValue)
 			offset += INT_SIZE
-
 			node.Values[i] = make([]byte, valLength)
 			page.Read(offset, node.Values[i])
 			offset += int(valLength)
@@ -209,9 +207,7 @@ func (tree *BTree) deserializeNode(page *filemanager.Page) (*Node, error) {
 	} else {
 
 		node.ChildBlocks = make([]int, tree.Order+1)
-
 		for i := 0; i < node.NumKeys+1; i++ {
-
 			childBlockBytes := make([]byte, INT_SIZE)
 			page.Read(offset, childBlockBytes)
 			node.ChildBlocks[i] = int(binary.BigEndian.Uint32(childBlockBytes))
@@ -242,6 +238,7 @@ func serializeMetadataBlock(metadata *MetaDataBlock, page *filemanager.Page) err
 		uint32(metadata.Size),
 		uint32(metadata.Height),
 		uint32(metadata.NextBlock),
+		uint32(metadata.NumDeleted),
 	}
 
 	for _, field := range fields {
@@ -270,6 +267,7 @@ func deserializeMetadataBlock(page *filemanager.Page) (*MetaDataBlock, error) {
 		&metadata.Size,
 		&metadata.Height,
 		&metadata.NextBlock,
+		&metadata.NumDeleted,
 	}
 
 	for _, field := range fields {
@@ -296,6 +294,7 @@ func (tree *BTree) WriteMetadata() error {
 		Size:         tree.Size,
 		Height:       tree.Height,
 		NextBlock:    tree.NextBlock,
+		NumDeleted:   tree.NumDeleted,
 	}
 
 	page := filemanager.MakePage(tree.FileMgr.BlockSize())
