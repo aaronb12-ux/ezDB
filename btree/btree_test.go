@@ -10,6 +10,7 @@ import (
 	"math/rand"
 )
 
+
 func TestCreateDB(t *testing.T) {
 
 	filmgr := filemanager.NewFileMgr(4096, "testbtree.db")
@@ -708,4 +709,67 @@ func TestDifferentValueLengths(t *testing.T) { // leaf serialization stores vari
     if err := db.Close(); err != nil {
         t.Fatalf("failed to close database: %v", err)
     }
+}
+
+func TestSimpleDeletion(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	db, err := testingutils.Open(path, 4096, 4)
+	if err != nil {
+		t.Fatalf("Failed to open database: %v", err)
+	}
+	defer db.Close()
+
+	// Insert several keys.
+	for i := 0; i < 5; i++ {
+		db.Put(i, []byte(fmt.Sprintf("val%d", i)))
+	}
+
+	// Verify the target key exists before deletion.
+	value, found := db.Get(2)
+	if !found {
+		t.Fatal("Expected key 2 to exist before deletion")
+	}
+	if string(value) != "val2" {
+		t.Fatalf("Expected val2, got %s", string(value))
+	}
+
+	// Delete key 2.
+	deleted, err := db.Delete(2)
+	if err != nil {
+		t.Fatalf("Unexpected error deleting key 2: %v", err)
+	}
+	if !deleted {
+		t.Fatal("Expected deletion of key 2 to succeed")
+	}
+
+	// Verify key 2 is no longer accessible.
+	value, found = db.Get(2)
+	if found {
+		t.Fatalf("Expected key 2 to be deleted, but got value %s", string(value))
+	}
+
+	// Verify other keys remain accessible.
+	for i := 0; i < 5; i++ {
+		if i == 2 {
+			continue
+		}
+
+		value, found := db.Get(i)
+		if !found {
+			t.Fatalf("Expected key %d to still exist", i)
+		}
+		if string(value) != fmt.Sprintf("val%d", i) {
+			t.Fatalf("Key %d: expected val%d, got %s",
+				i, i, string(value))
+		}
+	}
+
+	// Verify deleting the same key twice returns the expected result.
+	deleted, err = db.Delete(2)
+	if err == nil {
+		t.Fatal("Expected an error when deleting an already deleted key")
+	}
+	if deleted {
+		t.Fatal("Expected second deletion to return false")
+	}
 }

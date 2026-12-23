@@ -59,14 +59,14 @@ func (db *Database) Get(key int) ([]byte, bool) {
 	return value, found
 }
 
-func (db *Database) Delete(key int) bool {
+func (db *Database) Delete(key int) (bool, error) {
 	deleted, err := db.tree.Delete(key)
 
 	if err != nil {
-		return false
+		return false, err
 	}
 
-	return deleted
+	return deleted, nil
 }
 
 func (db *Database) Size() int {
@@ -99,3 +99,4 @@ func (db *Database) Stats() Stats {
 		Order: db.tree.Order,
 	}
 }
+
