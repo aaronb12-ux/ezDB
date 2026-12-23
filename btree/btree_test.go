@@ -58,11 +58,11 @@ func TestRootInsert(t *testing.T) {
 
 func TestRootSplit(t *testing.T) {
 
-	//setup
+	// setup
 	filmgr := filemanager.NewFileMgr(4096, "testbtree.db")
 	tree, _ := btree.MakeTree(4, filmgr)
 
-	//insert first
+	// insert first
 	e0 := tree.Insert(0, []byte("val0"))
 	if e0 != nil {
 		t.Logf("error inserting value 0 %v", e0)
@@ -70,7 +70,7 @@ func TestRootSplit(t *testing.T) {
 		t.Log("added value 0")
 	}
 
-	//insert second
+	// insert second
 	e1 := tree.Insert(1, []byte("val1"))
 	if e1 != nil {
 		t.Logf("error inserting value 1 %v", 1)
@@ -78,7 +78,7 @@ func TestRootSplit(t *testing.T) {
 		t.Log("added value 1")
 	}
 
-	//insert third
+	// insert third
 	e2 := tree.Insert(2, []byte("val2"))
 	if e2 != nil {
 		t.Logf("error inserting value 2 %v", 2)
@@ -86,7 +86,7 @@ func TestRootSplit(t *testing.T) {
 		t.Log("added value 2")
 	}
 
-	//checking new stats
+	// checking new stats
 	t.Logf("Here are the stats of the tree: height - %v, nextblock - %v, size - %v, order - %v", tree.Height, tree.NextBlock, tree.Size, tree.Order)
 
 	e3 := tree.Insert(3, []byte("val3"))
@@ -96,10 +96,10 @@ func TestRootSplit(t *testing.T) {
 		t.Log("added value 3")
 	}
 
-	//checking new stats - everything looks good
+	// checking new stats - everything looks good
 	t.Logf("Here are the stats of the tree after split: height - %v, nextblock - %v, size - %v, order - %v", tree.Height, tree.NextBlock, tree.Size, tree.Order)
 
-	//testing reading in
+	// testing reading in
 	val0, found0, err0 := tree.Get(0)
 	if found0 && err0 == nil {
 		t.Logf("We found value %v", string(val0))
@@ -131,11 +131,11 @@ func TestRootSplit(t *testing.T) {
 }
 
 func TestInternalSplit(t *testing.T) {
-	//setup
+	// setup
 	filmgr := filemanager.NewFileMgr(4096, "testbtree.db")
 	tree, _ := btree.MakeTree(4, filmgr)
 
-	//insert first
+	// insert first
 	e0 := tree.Insert(0, []byte("val0"))
 	if e0 != nil {
 		t.Logf("error inserting value 0 %v", e0)
@@ -143,7 +143,7 @@ func TestInternalSplit(t *testing.T) {
 		t.Log("added value 0")
 	}
 
-	//insert second
+	// insert second
 	e1 := tree.Insert(1, []byte("val1"))
 	if e1 != nil {
 		t.Logf("error inserting value 1 %v", 1)
@@ -151,7 +151,7 @@ func TestInternalSplit(t *testing.T) {
 		t.Log("added value 1")
 	}
 
-	//insert third
+	// insert third
 	e2 := tree.Insert(2, []byte("val2"))
 	if e2 != nil {
 		t.Logf("error inserting value 2 %v", 2)
@@ -159,7 +159,7 @@ func TestInternalSplit(t *testing.T) {
 		t.Log("added value 2")
 	}
 
-	//checking new stats
+	// checking new stats
 	t.Logf("Here are the stats of the tree: height - %v, nextblock - %v, size - %v, order - %v", tree.Height, tree.NextBlock, tree.Size, tree.Order)
 
 	e3 := tree.Insert(3, []byte("val3"))
@@ -169,10 +169,10 @@ func TestInternalSplit(t *testing.T) {
 		t.Log("added value 3")
 	}
 
-	//checking new stats - everything looks good
+	//mchecking new stats - everything looks good
 	t.Logf("Here are the stats of the tree after split: height - %v, nextblock - %v, size - %v, order - %v", tree.Height, tree.NextBlock, tree.Size, tree.Order)
 
-	//testing reading in
+	// testing reading in
 	val0, found0, err0 := tree.Get(0)
 	if found0 && err0 == nil {
 		t.Logf("We found value %v", string(val0))
@@ -567,7 +567,7 @@ func TestMissingKey(t *testing.T) { // Tests that searching for a nonexistent ke
 
 
 
-func TestRandomizedInsertionPersistence(t *testing.T) { //This adds disk persistence to the scenario of random puts and gets.
+func TestRandomizedInsertionPersistence(t *testing.T) { // This adds disk persistence to the scenario of random puts and gets.
     path := filepath.Join(t.TempDir(), "test.db")
 
     db, err := testingutils.Open(path, 4096, 4)
@@ -616,7 +616,7 @@ func TestRandomizedInsertionPersistence(t *testing.T) { //This adds disk persist
 }
 
 
-func TestUpdatePersistence(t *testing.T) { //This ensures duplicate-key updates survive reopening
+func TestUpdatePersistence(t *testing.T) { // This ensures duplicate-key updates survive reopening
     path := filepath.Join(t.TempDir(), "test.db")
 
     db, err := testingutils.Open(path, 4096, 4)
@@ -662,7 +662,7 @@ func TestUpdatePersistence(t *testing.T) { //This ensures duplicate-key updates 
     }
 }
  
-func TestDifferentValueLengths(t *testing.T) { //leaf serialization stores variable-length values
+func TestDifferentValueLengths(t *testing.T) { // leaf serialization stores variable-length values
     path := filepath.Join(t.TempDir(), "test.db")
 
     db, err := testingutils.Open(path, 4096, 4)

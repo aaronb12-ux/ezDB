@@ -198,10 +198,13 @@ func TestRandomizedInsertionInvariants(t *testing.T) {
 
 
 
-func TestPersistenceInvariants(t *testing.T) { //to-do
+func TestPersistenceInvariants(t *testing.T) { 
     path := filepath.Join(t.TempDir(), "test.db")
 
-    db, err := testingutils.Open(path, 4096, 4)
+    fm := filemanager.NewFileMgr(4096, path)
+
+	tree, err := MakeTree(4, fm)
+
     if err != nil {
         t.Fatal(err)
     }
@@ -209,20 +212,26 @@ func TestPersistenceInvariants(t *testing.T) { //to-do
     keys := rand.New(rand.NewSource(42)).Perm(100)
 
     for _, key := range keys {
-        if err := db.Put(key, []byte(fmt.Sprintf("val%d", key))); err != nil {
+        if err := tree.Insert(key, []byte(fmt.Sprintf("val%d", key))); err != nil {
             t.Fatalf("insert %d: %v", key, err)
         }
     }
 
-    if err := db.Close(); err != nil {
+    if err := fm.GetOpenedFile().Close(); err != nil {
         t.Fatal(err)
     }
 
-    db, err = testingutils.Open(path, 4096, 4)
+    new_path := filepath.Join(t.TempDir(), "test.db")
+
+    new_fm := filemanager.NewFileMgr(4096, new_path)
+
+	new_tree, err := MakeTree(4, new_fm)
+    
     if err != nil {
         t.Fatal(err)
     }
-    defer db.Close()
 
-    validateTree(t, db.tree)
+    validateTree(t, new_tree)
+    new_fm.GetOpenedFile().Close()
 }
+

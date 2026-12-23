@@ -1,7 +1,7 @@
 package btree
 
 import (
-	"fmt"
+	//"fmt"
 	"sort"
 )
 
@@ -70,6 +70,7 @@ func (tree *BTree) Insert(key int, value []byte) error {
 			Values: make([][]byte, tree.Order),
 			NextBlock: -1,
 			ParentBlock: -1,
+			IsDeleted: make([]int, tree.Order),
 		}
 
 		leaf.Keys[0] = key //fill in values
@@ -82,7 +83,6 @@ func (tree *BTree) Insert(key int, value []byte) error {
 		}
     
 		tree.RootBlockNum = blockNum
-		fmt.Println("adding the first value to the tree")
 		tree.Size = 1
 		tree.Height = 1
 		return nil
@@ -159,6 +159,7 @@ func (tree *BTree) splitLeaf(leafBlockNum int, leaf *Node) error {
 		Values: make([][]byte, tree.Order),
 		NextBlock: leaf.NextBlock,
 		ParentBlock: leaf.ParentBlock,
+		IsDeleted: make([]int, tree.Order),
 	}
 
 	copy(newLeaf.Keys, leaf.Keys[mid:leaf.NumKeys]) //copying over the corresponding keys to the new node
@@ -323,14 +324,16 @@ func (tree *BTree) Delete(key int) (bool, error) { //IN PROGRESS!!
 
 	leaf, err := tree.readNode(leafBlockNum) //deserialize the block into a leaf node object in memory
 
-
 	i := sort.SearchInts(leaf.Keys[:leaf.NumKeys], key) //find the index where the key is 
 
 	if i >= leaf.NumKeys || leaf.Keys[i] != key {
 		return false, nil //key is not found
 	}
 
+	//adjust the is_deleted field
 
+
+/*
 	for j := i; j < leaf.NumKeys - 1; j++ {
 		leaf.Keys[j] = leaf.Keys[j + 1] //overwrite the key 
 		leaf.Values[j] = leaf.Values[j + 1]
@@ -353,8 +356,8 @@ func (tree *BTree) Delete(key int) (bool, error) { //IN PROGRESS!!
 
 	//check for borrowing and merging...
 
-	return true, nil
-
+*/
+return true, nil
 }
 
 

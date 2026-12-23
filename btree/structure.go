@@ -15,14 +15,15 @@ type BTree struct {
 }
 
 //this struct represents a single node in the B+ tree
-type Node struct {
-	IsLeaf      bool
-	NumKeys     int
+type Node struct { 
+	IsLeaf      bool 
+	NumKeys     int 
 	Keys        []int   
 	ChildBlocks []int   
-	Values      [][]byte 
-	NextBlock   int    
-	ParentBlock int 
+	Values      [][]byte
+	NextBlock   int   
+	ParentBlock int  
+	IsDeleted 	[]int
 }
 
 type MetaDataBlock struct {

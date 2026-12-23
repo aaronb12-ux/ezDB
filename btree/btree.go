@@ -140,6 +140,16 @@ func (tree *BTree) serializeNode(node *Node, page *filemanager.Page) error {
 		}
 	}
 
+
+	for i := 0; i < len(node.IsDeleted); i++ {
+		deletedBytes := make([]byte, INT_SIZE)                       
+		binary.BigEndian.PutUint32(deletedBytes, uint32(node.IsDeleted[i]))
+		page.Write(offset, deletedBytes)                              
+		offset += INT_SIZE
+	}
+	
+
+
 	return nil
 }
 
@@ -210,6 +220,15 @@ func (tree *BTree) deserializeNode(page *filemanager.Page) (*Node, error) {
 		}
 	}
 
+
+	for i := 0; i < len(node.IsDeleted); i++ {
+
+			deletedBytes := make([]byte, INT_SIZE)
+			page.Read(offset, deletedBytes)
+			node.IsDeleted[i] = int(binary.BigEndian.Uint32(deletedBytes))
+			offset += INT_SIZE
+	}
+
 	return node, nil
 
 }
@@ -278,11 +297,9 @@ func (tree *BTree) WriteMetadata() error {
 		Height:       tree.Height,
 		NextBlock:    tree.NextBlock,
 	}
-	fmt.Println("made metadata struct going to make page")
+
 	page := filemanager.MakePage(tree.FileMgr.BlockSize())
-	fmt.Println("page is made... going to serialize into a block")
 	err := serializeMetadataBlock(metadata, page)
-	fmt.Println("error serializing?", err)
 
 	if err != nil {
 		
@@ -291,7 +308,6 @@ func (tree *BTree) WriteMetadata() error {
 	}
 
 	blk := filemanager.MakeBlock(tree.FileMgr.Filename(), 0)
-	fmt.Println("here is the block", blk)
 	return tree.FileMgr.Write(blk, page)
 }
 
